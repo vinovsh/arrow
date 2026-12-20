@@ -1,19 +1,41 @@
-name: Build Android APK
+name: Arrow Escape Android
 on:
+  workflow_dispatch:
   push:
-    branches: [codex/build-happy-arrow-apk-20261015]
-    paths: ['.github/workflows/build-apk.yml']
+    branches: [main]
 permissions:
   contents: read
 jobs:
-  build:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Jest
+        if: always()
+        run: npm test -- --runInBand
+      - name: Level audit
+        if: always()
+        run: npm run levels:validate
+      - name: Lint
+        if: always()
+        run: npm run lint -- --quiet
+  apk:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
       - uses: actions/setup-java@v4
         with:
@@ -27,15 +49,29 @@ jobs:
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
       - name: Install dependencies
         run: npm ci
-      - name: Build standalone APK
+      - name: Build standalone APK with test ads
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+          ./gradlew assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=armeabi-v7a,arm64-v8a -PsampleAds=true
+      - name: Verify signature, version, JS bundle and native libraries
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk ArrowEscape-2.0.0-test.apk
+          file=ArrowEscape-2.0.0-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$file"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$file" > badging.txt
+          grep -E '^(package:|launchable-activity:|native-code:)' badging.txt
+          grep -q "name='com.arrowescape'.*versionName='2.0.0'" badging.txt
+          unzip -tq "$file"
+          unzip -Z1 "$file" > contents.txt
+          for entry in assets/index.android.bundle lib/armeabi-v7a/libhermes.so lib/arm64-v8a/libhermes.so; do
+            grep -Fx "$entry" contents.txt
+          done
+          sha256sum "$file"
+      - uses: actions/upload-artifact@v4
         with:
-          name: ArrowEscape-Happy-Arrow-APK
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: ArrowEscape-Android-test
+          path: ArrowEscape-2.0.0-test.apk
+          compression-level: 0
           if-no-files-found: error
           retention-days: 14

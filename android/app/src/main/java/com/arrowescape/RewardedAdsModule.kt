@@ -49,9 +49,9 @@ class RewardedAdsModule(context: ReactApplicationContext) : ReactContextBaseJava
       earned = false
       timeout = Runnable {
         if (isCurrent(id) && !showing) fail("AD_TIMEOUT", "The ad could not load. Please try again.")
-      }.also { handler.postDelayed(it, 60000) }
+      }.also { handler.postDelayed(it, 15000) }
       // Google's sample app IDs have no publisher consent message configured.
-      if (BuildConfig.DEBUG) {
+      if (BuildConfig.DEBUG || BuildConfig.REWARDED_AD_UNIT_ID == "ca-app-pub-3940256099942544/5224354917") {
         initializeAndLoad(id)
       } else {
         val consent = UserMessagingPlatform.getConsentInformation(activity)

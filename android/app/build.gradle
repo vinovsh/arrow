@@ -71,8 +71,9 @@ def enableProguardInReleaseBuilds = false
  * this variant is about 6MiB larger per architecture than default.
  */
 def jscFlavor = 'org.webkit:android-jsc:+'
-def admobAppId = project.findProperty("ADMOB_APP_ID") ?: "ca-app-pub-3940256099942544~3347511713"
-def rewardedAdUnitId = project.findProperty("ADMOB_REWARDED_AD_UNIT_ID") ?: ""
+def sampleAds = project.findProperty("sampleAds") == "true"
+def admobAppId = sampleAds ? "ca-app-pub-3940256099942544~3347511713" : project.findProperty("ADMOB_APP_ID") ?: "ca-app-pub-3940256099942544~3347511713"
+def rewardedAdUnitId = sampleAds ? "ca-app-pub-3940256099942544/5224354917" : project.findProperty("ADMOB_REWARDED_AD_UNIT_ID") ?: ""
 
 android {
     ndkVersion rootProject.ext.ndkVersion
@@ -84,8 +85,8 @@ android {
         applicationId "com.arrowescape"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "2.0.0"
         manifestPlaceholders = [admobAppId: admobAppId]
         buildConfigField "String", "REWARDED_AD_UNIT_ID", "\"${rewardedAdUnitId}\""
     }
