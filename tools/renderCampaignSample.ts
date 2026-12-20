@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {unpackLevel, type LevelPack} from '../src/game/levels/codec.ts';
 import {buildArrowGeometry} from '../src/game/renderer/arrowGeometry.ts';
 const root = join(import.meta.dirname, '..');
-const ids = [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 250, 500],
+const ids = [1, 2, 5, 12, 25, 50, 75, 110, 250, 325, 375, 500],
   tiles: string[] = [];
 for (const [i, id] of ids.entries()) {
   const first = Math.floor((id - 1) / 25) * 25 + 1,
@@ -35,8 +35,8 @@ for (const [i, id] of ids.entries()) {
   );
 }
 writeFileSync(
-  join(root, 'mock/campaign-500-overview.svg'),
-  `<svg xmlns="http://www.w3.org/2000/svg" width="1744" height="1546" viewBox="0 0 1744 1546"><rect width="1744" height="1546" fill="#EFFAFF"/><g font-family="DejaVu Sans,sans-serif" fill="#102451"><text x="28" y="45" font-size="28" font-weight="bold">Arrow Escape · 500-level campaign</text><text x="28" y="81" font-size="18" fill="#516A90">Twelve real boards · Ten new pattern families · Mixed arrow lengths · Approved first 20 preserved</text>${tiles.join(
+  join(root, 'tools/out/campaign-500-overview.svg'),
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1744" height="1546" viewBox="0 0 1744 1546"><rect width="1744" height="1546" fill="#EFFAFF"/><g font-family="DejaVu Sans,sans-serif" fill="#102451"><text x="28" y="45" font-size="28" font-weight="bold">Arrow Escape · 500-level campaign</text><text x="28" y="81" font-size="18" fill="#516A90">Twelve real boards · Twenty chapter finales · Hand-drawn lessons · Linked exits</text>${tiles.join(
     '',
   )}</g></svg>\n`,
 );

@@ -31,6 +31,7 @@ export interface Design {
   allows?: (x: number, y: number) => boolean;
   straightRun?: number;
   trials?: number;
+  pathSpan?: number;
   refineIterations?: number;
 }
 const rows: [string, number, Band][] = [
@@ -131,7 +132,7 @@ export function carve(d: Design, rng: Rng): ArrowPath[] {
     inside(x, y) && (!d.allows || d.allows(x, y)) && !used[y * n + x];
   const degree = (p: GridPoint) =>
     steps.filter(s => empty(p.x + s.x, p.y + s.y)).length;
-  for (let round = 0; round < (n * n) / 8; round++) {
+  for (let round = 0; round < (n * n) / (d.pathSpan ? 4 : 8); round++) {
     const starts: {p: GridPoint; s: GridPoint}[] = [];
     for (let y = 0; y < n; y++) {
       for (let x = 0; x < n; x++) {
@@ -175,7 +176,7 @@ export function carve(d: Design, rng: Rng): ArrowPath[] {
       }
       let prev = {x: -s.x, y: -s.y},
         run = 1;
-      const target = 10 + rng.int(20);
+      const target = d.pathSpan ? 4 + rng.int(d.pathSpan) : 10 + rng.int(20);
       while (path.length < target) {
         const head = path[path.length - 1];
         const options = steps
@@ -223,7 +224,7 @@ export function carve(d: Design, rng: Rng): ArrowPath[] {
       for (const q of path) {
         used[key(q, n)] = 0;
       }
-      if (path.length >= 8 && value > bestScore) {
+      if (path.length >= (d.pathSpan ? 4 : 8) && value > bestScore) {
         best = path;
         bestScore = value;
       }
