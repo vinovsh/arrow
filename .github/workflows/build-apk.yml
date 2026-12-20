@@ -104,6 +104,10 @@ jobs:
         run: |
           sha256sum ArrowEscape-2.0.0-test.apk
           df -h "$HOME"
+          mkdir -p "$HOME/.android/avd"
+          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
+          echo "ANDROID_EMULATOR_HOME=$HOME/.android" >> "$GITHUB_ENV"
           sudo chown "$USER" /dev/kvm
       - uses: android-actions/setup-android@v3
         with:
@@ -113,9 +117,11 @@ jobs:
         timeout-minutes: 4
         run: |
           sdkmanager "emulator" "system-images;android-34;default;x86_64"
-          echo no | avdmanager create avd --force -n flight -k "system-images;android-34;default;x86_64" --device pixel_5
-          "$ANDROID_HOME/emulator/emulator" -list-avds
-          find "$HOME/.android" -name config.ini -path "*/flight.avd/*" -exec sed -i 's/^disk.dataPartition.size.*/disk.dataPartition.size=2048M/' {} \;
+          echo no | avdmanager create avd --force -n flight --path "$ANDROID_AVD_HOME/flight.avd" -k "system-images;android-34;default;x86_64" --device pixel_5
+          test -s "$ANDROID_AVD_HOME/flight.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/flight.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/flight.ini"
+          sed -i 's/^disk.dataPartition.size.*/disk.dataPartition.size=2048M/' "$ANDROID_AVD_HOME/flight.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -w flight
       - name: Boot emulator with a bounded wait
         timeout-minutes: 5
         run: |
