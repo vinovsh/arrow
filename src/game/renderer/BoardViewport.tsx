@@ -26,8 +26,8 @@ import {
   TAP_SLOP_DP,
   clampPan,
 } from '../../utils/layout';
-// TEMPORARY — tap-latency instrumentation, see src/utils/tapTrace.ts.
-import {traceTap} from '../../utils/tapTrace';
+
+
 
 export interface ViewportHandle {
   /** Springs back to fit and re-centres (§5.5, and on level complete §9.4). */
@@ -46,7 +46,7 @@ interface Props {
   viewportWidth: number;
   viewportHeight: number;
   /** Board-space tap in dp, already corrected for scale and pan. */
-  onTap: (boardX: number, boardY: number, scale: number) => void;
+  onTap: (boardX: number, boardY: number, scale: number, releasedAt: number) => void;
   /** §5.5 — zoom is locked during the win sequence and behind modals. */
   locked?: boolean;
   onScaleSettled?: (scale: number) => void;
@@ -83,11 +83,6 @@ function BoardViewportBase(
   const savedX = useSharedValue(0);
   const savedY = useSharedValue(0);
   const [zoomed, setZoomed] = useState(false);
-  // TEMPORARY — when the finger touched down and when it left the glass, so the
-  // wait between the lift and this gesture being allowed to activate is visible.
-  const touchDownAt = useSharedValue(0);
-  const touchUpAt = useSharedValue(0);
-
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const noteScale = useCallback(
@@ -145,8 +140,8 @@ function BoardViewportBase(
           SPRING,
         );
         savedScale.value = next;
-        savedX.value = offsetX;
-        savedY.value = offsetY;
+        savedX.value = clampPan(offsetX, boardSize, viewportWidth, next);
+        savedY.value = clampPan(offsetY, boardSize, viewportHeight, next);
         noteScale(next);
       },
       currentScale: () => scale.value,
@@ -276,32 +271,28 @@ function BoardViewportBase(
       });
 
     const singleTap = Gesture.Tap()
+      .enabled(!locked)
       .numberOfTaps(1)
       .maxDuration(TAP_MAX_MS)
       .maxDistance(TAP_SLOP_DP)
-      // TEMPORARY — instrumentation only; touch callbacks do not affect arbitration.
-      .onTouchesDown(() => {
+      .onTouchesDown((event, manager) => {
         'worklet';
-        touchDownAt.value = Date.now();
-      })
-      .onTouchesUp(() => {
-        'worklet';
-        touchUpAt.value = Date.now();
+        if (event.numberOfTouches > 1) {
+          manager.fail();
+        }
       })
       .onEnd((event, success) => {
         'worklet';
         if (!success) {
           return;
         }
-        // TEMPORARY — tap-latency instrumentation.
-        runOnJS(traceTap)(touchDownAt.value, touchUpAt.value, Date.now());
         // Undo the container transform to land in board dp. The board is centred in the
         // viewport and scaled about that centre (§5.5).
         const centreX = viewportWidth / 2 + translateX.value;
         const centreY = viewportHeight / 2 + translateY.value;
         const boardX = (event.x - centreX) / scale.value + boardSize / 2;
         const boardY = (event.y - centreY) / scale.value + boardSize / 2;
-        runOnJS(onTap)(boardX, boardY, scale.value);
+        runOnJS(onTap)(boardX, boardY, scale.value, Date.now());
       });
 
     // §5.5 — pinch and pan compose simultaneously so zooming and panning can overlap,
@@ -330,8 +321,6 @@ function BoardViewportBase(
     translateY,
     savedX,
     savedY,
-    touchDownAt,
-    touchUpAt,
   ]);
 
   const style = useAnimatedStyle(() => ({

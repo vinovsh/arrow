@@ -57,11 +57,11 @@ export const HOW_TO_PLAY_CARDS: readonly {title: string; body: string}[] = [
   },
   {
     title: 'Blocked?',
-    body: 'Each blocked tap costs one heart. Clear the arrow in its way first.',
+    body: 'Practice is free. From level 6, a blocked tap costs a heart.',
   },
   {title: 'Busy board?', body: 'Pinch to zoom in and tap precisely.'},
   {
     title: 'Clear it all',
-    body: 'Empty the board to finish. Fewer mistakes, more stars.',
+    body: 'Clear the board. Chain newly opened exits for bonus points. Gold targets are optional.',
   },
 ];

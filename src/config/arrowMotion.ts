@@ -16,13 +16,13 @@ export const ARROW_MOTION = {
   /**
    * The exit flight, §9.2.
    *
-   * A slower glide so the player can follow the unwinding body.
+   * A short pull with a longer window for winding exits.
    */
   escape: {
     /** Shortest flight: an arrow one hop from the edge. Lower = faster. */
-    minDurationMs: 280,
+    minDurationMs: 220,
     /** Longest flight: an arrow crossing the full board. Lower = faster. */
-    maxDurationMs: 460,
+    maxDurationMs: 380,
     /**
      * Scales both ends at once. 1 leaves the window as written; 2 halves every
      * duration (arrows twice as fast); 0.5 doubles them (half speed).
@@ -31,7 +31,7 @@ export const ARROW_MOTION = {
      * short and long flights intact, which the two bounds above do not if you move
      * only one of them.
      */
-    speedMultiplier: 0.65,
+    speedMultiplier: 1,
   },
 
   /** The blocked-tap bump, §9.3 — the arrow that cannot move shakes in place. */
@@ -59,11 +59,11 @@ export function escapeDurationMs(travel: number, boardSize: number): number {
   return Math.round(span / Math.max(0.01, speedMultiplier));
 }
 
-/** Immediate lift, then smooth acceleration without an overshoot or an end pause. */
+/** Immediate lift, then a gentle release without an overshoot or an end pause. */
 export function escapeProgress(progress: number): number {
   'worklet';
   const t = Math.max(0, Math.min(1, progress));
-  return 0.55 * t + 0.45 * t * t;
+  return t + 0.22 * t * (1 - t);
 }
 
 export function escapeStretch(progress: number): number {

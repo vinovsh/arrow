@@ -1,21 +1,22 @@
 import React from 'react';
 import {StyleSheet, Text} from 'react-native';
-import type {Level} from '../game/models/types';
 import {type as typography} from '../theme/menuTypography';
 import {Button} from './Button';
 import {MenuHero} from './MenuArt';
 import {MenuModal} from './MenuModal';
 interface Props {
   visible: boolean;
-  level: Level;
-  activeIndices: readonly number[];
+  rewarded: boolean;
+  loading: boolean;
+  cooldown: number;
+  error: string | null;
   remaining: number;
   onConfirm: () => void;
   onCancel: () => void;
 }
 export function HintModal({
   visible,
-  remaining,
+  remaining, rewarded, loading, error, cooldown,
   onConfirm,
   onCancel,
 }: Props): React.JSX.Element | null {
@@ -29,19 +30,22 @@ export function HintModal({
         Need a little help?
       </Text>
       <Text style={styles.body}>
-        {remaining
-          ? 'Reveal one arrow with a clear exit.'
-          : 'No hints left for this level.'}
+        {rewarded
+          ? 'Watch a video for one more hint, or keep playing for free.'
+          : 'Reveal a clear exit. A hint limits this run to two stars.'}
       </Text>
+      {error && <Text accessibilityRole="alert" style={styles.body}>{error}</Text>}
       <Button
-        label={`Use hint · ${remaining} left`}
+        label={loading ? 'Loading ad…' : rewarded ? 'Watch ad for a hint' :
+          cooldown > 0 ? 'Ready in ' + cooldown + 's' : `Use hint · ${remaining} left`}
         variant="hint"
-        disabled={remaining === 0}
+        disabled={loading || (!rewarded && (remaining === 0 || cooldown > 0))}
         onPress={onConfirm}
         style={styles.button}
       />
       <Button
         label="Keep playing"
+        disabled={loading}
         variant="neutral"
         glow={false}
         onPress={onCancel}

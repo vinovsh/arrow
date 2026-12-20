@@ -11,11 +11,12 @@ import Animated, {
 import Svg, {Path} from 'react-native-svg';
 import {menuTheme as theme} from '../theme/menuTheme';
 import {type as typography} from '../theme/menuTypography';
+import {FEATURES} from '../app/featureFlags';
 import {Hearts} from './Hearts';
 import {AppIcon} from './AppIcon';
 import {ClickPressable} from './ClickPressable';
 
-export const GAME_HEADER_HEIGHT = 108;
+export const GAME_HEADER_HEIGHT = 96;
 interface Props {
   levelId: number;
   band: string;
@@ -41,7 +42,7 @@ export function GameHeader({
   const previous = useRef(remaining);
   useEffect(() => {
     title.value = withTiming(1, {duration: 240});
-    status.value = withDelay(400, withTiming(1, {duration: 260}));
+    status.value = withDelay(100, withTiming(1, {duration: 260}));
     return () => {
       cancelAnimation(title);
       cancelAnimation(status);
@@ -116,7 +117,11 @@ export function GameHeader({
             </Text>
           </Animated.View>
         </Animated.View>
-        <Hearts hearts={hearts} visible />
+        {levelId < FEATURES.livesFromLevel ? (
+          <Text style={styles.practice}>Free practice</Text>
+        ) : (
+          <Hearts hearts={hearts} visible />
+        )}
         <Animated.View style={[styles.side, styles.right, statusStyle]}>
           <View style={[styles.chip, styles.difficulty]}>
             <Text style={styles.band} numberOfLines={1}>
@@ -147,8 +152,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: theme.text.primary,
   },
+  practice: {...typography.ui(13), color: '#00765A'},
   statusRow: {
-    height: 46,
+    height: 36,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

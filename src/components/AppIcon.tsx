@@ -3,6 +3,7 @@ import Svg, {Circle, Path, Rect} from 'react-native-svg';
 import {theme} from '../theme/theme';
 
 type IconName =
+  | 'restart'
   | 'pause'
   | 'fit'
   | 'play'
@@ -41,6 +42,9 @@ export function AppIcon({
       strokeLinecap="round"
       strokeLinejoin="round"
       accessible={false}>
+      {name === 'restart' && (
+        <Path d="M4 4V10H10 M4.3 10A8.2 8.2 0 1 1 5.5 17" />
+      )}
       {name === 'pause' && (
         <>
           <Rect x={6} y={4} width={4} height={16} rx={2} fill={color} />

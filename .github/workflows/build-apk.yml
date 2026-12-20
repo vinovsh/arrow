@@ -53,7 +53,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=armeabi-v7a,arm64-v8a -PsampleAds=true
+          ./gradlew assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64 -PsampleAds=true
       - name: Verify signature, version, JS bundle and native libraries
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk ArrowEscape-2.0.0-test.apk
@@ -75,3 +75,48 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
+  device:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ArrowEscape-Android-test
+      - name: Make hardware acceleration available to this runner
+        run: sudo chown "$USER" /dev/kvm
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Launch on Android 14 and clear the first board
+        timeout-minutes: 12
+        run: |
+          sdkmanager "emulator" "system-images;android-34;google_apis;x86_64"
+          echo no | avdmanager create avd -n flight -k "system-images;android-34;google_apis;x86_64" -d pixel_5
+          "$ANDROID_HOME/emulator/emulator" -avd flight -no-window -no-audio -gpu swiftshader_indirect -no-boot-anim -no-snapshot -cores 2 > emulator.log 2>&1 &
+          adb wait-for-device
+          for n in {1..120}; do
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 2
+          done
+          adb shell input keyevent 82
+          adb install ArrowEscape-2.0.0-test.apk
+          adb logcat -c
+          adb shell am start -W -n com.arrowescape/.MainActivity
+          python3 tools/androidSmoke.py
+      - name: Save Android evidence
+        if: always()
+        run: |
+          mkdir -p checks
+          adb logcat -d -s ReactNativeJS AndroidRuntime > checks/launch.log || true
+          tail -80 emulator.log || true
+          tail -50 checks/launch.log
+          adb emu kill || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-UI-check
+          path: checks/
+          retention-days: 7

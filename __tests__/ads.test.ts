@@ -31,8 +31,10 @@ describe('Google rewarded life ads', () => {
       'No ad available',
     );
   });
-  it('does not use the rewarded-life placement for extra hints', async () => {
-    await expect(Ads.showRewarded('extra-hint')).rejects.toThrow('unavailable');
-    expect(rewarded).not.toHaveBeenCalled();
+  it('requires an earned video for the additional hint too', async () => {
+    rewarded.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await expect(Ads.showRewarded('extra-hint')).resolves.toBe(false);
+    await expect(Ads.showRewarded('extra-hint')).resolves.toBe(true);
+    expect(rewarded).toHaveBeenCalledTimes(2);
   });
 });

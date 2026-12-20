@@ -8,6 +8,7 @@ interface Props {
   /** The cells that carry a dot — the board's occupied cells, not the whole grid. */
   cells: readonly GridPoint[];
   cellSize: number;
+  night?: boolean;
 }
 
 /**
@@ -27,7 +28,7 @@ interface Props {
  * the arrow drawn over it anyway, so this changes nothing above the tutorial except
  * the number of arcs in the string.
  */
-function DotGridBase({cells, cellSize}: Props): React.JSX.Element {
+function DotGridBase({cells, cellSize, night}: Props): React.JSX.Element {
   const radius = dotRadiusFor(cellSize);
   let d = '';
   for (const cell of cells) {
@@ -38,7 +39,7 @@ function DotGridBase({cells, cellSize}: Props): React.JSX.Element {
       `a ${radius} ${radius} 0 1 0 ${(radius * 2).toFixed(2)} 0 ` +
       `a ${radius} ${radius} 0 1 0 ${(-radius * 2).toFixed(2)} 0 `;
   }
-  return <Path d={d} fill={theme.board.dot} />;
+  return <Path d={d} fill={night ? '#243657' : theme.board.dot} />;
 }
 
 /** Every cell an arrow occupies, in board order. Memoise this at the call site. */

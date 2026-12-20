@@ -27,7 +27,7 @@ export interface BoardMetrics {
 /**
  * The grid width at which the board first fills the screen. Below it the cell size
  * does *not* grow to take up the slack — a 6x6 board draws at the same cell as a
- * 17x17 one and simply sits small in the middle of the page.
+ * 13x13 one and simply sits small in the middle of the page.
  *
  * This is the single rule behind the reference's sense of scale, and it is measured
  * rather than guessed: across `ref/Arrow` the stroke width (and so the cell, at a
@@ -39,7 +39,7 @@ export interface BoardMetrics {
  * what made the tutorial levels read as three enormous pipes rather than as a small,
  * calm drawing: at 6 columns it hands every cell a sixth of the screen.
  */
-export const FULL_WIDTH_GRID = 17;
+export const FULL_WIDTH_GRID = 13;
 
 /**
  * §5.4 — board fit size is min(screenWidth - 32, availableHeight); cellSize is floored

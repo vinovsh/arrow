@@ -60,7 +60,15 @@ export const SINGLE_CELL_STUB = 0.34;
 export function bodyPolyline(arrow: ArrowPath, cellSize: number): Point[] {
   const centres = arrow.cells.map(cell => centreOf(cell, cellSize));
   if (centres.length > 1) {
-    return centres;
+    // Preserve every turn while dropping intermediate points on straight runs.
+    return centres.filter((p, i) => {
+      if (i === 0 || i === centres.length - 1) {
+        return true;
+      }
+      const a = centres[i - 1];
+      const b = centres[i + 1];
+      return (p.x === a.x) !== (p.x === b.x);
+    });
   }
   const step = DIR_VECTORS[arrow.direction];
   const only = centres[0];
@@ -115,18 +123,30 @@ function bodyPath(points: Point[], headSize: ArrowHeadSize): string {
   if (points.length < 2) {
     return '';
   }
-  const drawn = points.map(p => ({...p}));
+  const drawn = points;
   const last = drawn[drawn.length - 1];
   const previous = drawn[drawn.length - 2];
   const dx = last.x - previous.x;
   const dy = last.y - previous.y;
   const length = Math.hypot(dx, dy) || 1;
   const shortenBy = Math.min(length * 0.45, headSize.length * HEAD_BEHIND);
-  last.x -= (dx / length) * shortenBy;
-  last.y -= (dy / length) * shortenBy;
-  return drawn
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`)
-    .join(' ');
+  const endX = last.x - (dx / length) * shortenBy;
+  const endY = last.y - (dy / length) * shortenBy;
+  let d = 'M ' + drawn[0].x.toFixed(2) + ' ' + drawn[0].y.toFixed(2);
+  // A short quadratic corner rolls out continuously as the tail reaches it.
+  for (let i = 1; i < drawn.length - 1; i++) {
+    const a = drawn[i - 1], c = drawn[i], b = drawn[i + 1];
+    if ((a.x === c.x) === (b.x === c.x)) {
+      continue;
+    }
+    const r = Math.min(headSize.length * 0.32, distanceBetween(c, a) * 0.45, distanceBetween(c, b) * 0.4);
+    d += ' L ' + (c.x + Math.sign(a.x - c.x) * r).toFixed(2) + ' ' +
+      (c.y + Math.sign(a.y - c.y) * r).toFixed(2) +
+      ' Q ' + c.x.toFixed(2) + ' ' + c.y.toFixed(2) + ' ' +
+      (c.x + Math.sign(b.x - c.x) * r).toFixed(2) + ' ' +
+      (c.y + Math.sign(b.y - c.y) * r).toFixed(2);
+  }
+  return d + ' L ' + endX.toFixed(2) + ' ' + endY.toFixed(2);
 }
 
 export function buildArrowGeometry(
@@ -189,12 +209,8 @@ export const EXIT_MARGIN_CELLS = 2;
  * the board like any other body instead of vanishing at the boundary.
  */
 export const bodyLengthOf = (arrow: ArrowPath, cellSize: number): number => {
-  const points = bodyPolyline(arrow, cellSize);
-  let total = 0;
-  for (let i = 1; i < points.length; i++) {
-    total += distanceBetween(points[i - 1], points[i]);
-  }
-  return total;
+  // Paths are unit, cardinal steps, validated in every packed level.
+  return (arrow.cells.length === 1 ? SINGLE_CELL_STUB : arrow.cells.length - 1) * cellSize;
 };
 
 /**

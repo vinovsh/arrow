@@ -46,6 +46,7 @@ export const MAX_HIT_RADIUS_CELLS = 0.7;
  */
 export class HitTester {
   private readonly segments: Segment[] = [];
+  private readonly rows: Segment[][] = [];
 
   constructor(arrows: readonly ArrowPath[]) {
     for (let i = 0; i < arrows.length; i++) {
@@ -72,6 +73,14 @@ export class HitTester {
         });
       }
     }
+    // A tap can only be close to a segment spanning the same or a neighbouring row.
+    for (const segment of this.segments) {
+      const first = Math.max(0, Math.floor(Math.min(segment.ay, segment.by) - MAX_HIT_RADIUS_CELLS));
+      const last = Math.floor(Math.max(segment.ay, segment.by) + MAX_HIT_RADIUS_CELLS);
+      for (let row = first; row <= last; row++) {
+        (this.rows[row] ??= []).push(segment);
+      }
+    }
   }
 
   /**
@@ -88,16 +97,26 @@ export class HitTester {
   ): number {
     let best = -1;
     let bestDistance = radiusCells * radiusCells;
-    for (const s of this.segments) {
+    let tied = false;
+    const nearby = radiusCells <= MAX_HIT_RADIUS_CELLS && by >= 0
+      ? this.rows[Math.floor(by)] : this.segments;
+    if (!nearby) {
+      return -1;
+    }
+    for (const s of nearby) {
       if (!isActive(s.arrowIndex)) {
         continue;
       }
       const d = distanceToSegmentSquared(bx, by, s.ax, s.ay, s.bx, s.by);
-      if (d < bestDistance) {
+      if (d < bestDistance - 1e-7) {
         bestDistance = d;
         best = s.arrowIndex;
+        tied = false;
+      } else if (best !== s.arrowIndex && Math.abs(d - bestDistance) < 1e-7) {
+        tied = true;
       }
     }
-    return best;
+    // A touch exactly between two paths should never cost a heart.
+    return tied ? -1 : best;
   }
 }

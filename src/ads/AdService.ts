@@ -33,9 +33,9 @@ class GoogleAdService implements AdService {
     // Only opt-in rewarded ads are enabled. Level transitions stay uninterrupted.
   }
   async showRewarded(kind: RewardKind): Promise<boolean> {
-    if (!this.enabled || kind !== 'extra-life') {
+    if (!this.enabled || (kind !== 'extra-life' && kind !== 'extra-hint')) {
       throw new Error(
-        'Rewarded ads are unavailable. Please restart the level.',
+        'No ad is available right now.',
       );
     }
     // Only Google's earned-reward callback can produce true; closing early returns false.

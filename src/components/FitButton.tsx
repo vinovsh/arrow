@@ -32,7 +32,7 @@ export function FitButton({
         Haptics.selection();
         onPress();
       }}>
-      <AppIcon name="fit" size={28} color={theme.brand.tagline} />
+      <AppIcon name="fit" size={22} color={theme.brand.tagline} />
       <Text style={styles.label}>Fit</Text>
     </ClickPressable>
   );
@@ -41,13 +41,13 @@ export function FitButton({
 const styles = StyleSheet.create({
   button: {
     minHeight: 56,
-    paddingHorizontal: 22,
+    paddingHorizontal: 12,
     borderRadius: 20,
     backgroundColor: theme.bg.panel,
     borderWidth: 1,
     borderColor: theme.bg.border,
     flexDirection: 'row',
-    gap: 10,
+    gap: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -2,7 +2,6 @@ import React, {useMemo} from 'react';
 import {StyleSheet, View} from 'react-native';
 import Svg, {Defs, G, ClipPath, Rect} from 'react-native-svg';
 import type {Level} from '../models/types';
-import {renderTierFor} from '../../app/featureFlags';
 import {BASE_RESOLUTION_SCALE} from '../../utils/layout';
 import {DotGrid, pathCells} from './DotGrid';
 import {ArrowRenderer} from './ArrowRenderer';
@@ -13,6 +12,9 @@ import {trace} from '../../utils/tapTrace';
 interface Props {
   level: Level;
   guidedArrow?: number;
+  goldIndex?: number;
+  links: readonly number[];
+  night: boolean;
   cellSize: number;
   arrowStates: readonly ArrowVisualState[];
   /**
@@ -33,6 +35,9 @@ interface Props {
 function BoardBase({
   level,
   guidedArrow = -1,
+  goldIndex,
+  links,
+  night,
   cellSize,
   arrowStates,
   renderScale,
@@ -40,19 +45,10 @@ function BoardBase({
   trace('Board render body');
   const {gridSize, arrows} = level;
   const size = cellSize * gridSize;
-  const tier = useMemo(() => renderTierFor(arrows.length), [arrows.length]);
   // The dots sit under the paths and stay there after an arrow leaves, so they are
   // the level's cells rather than the live board's.
   const dots = useMemo(() => pathCells(arrows), [arrows]);
   const resolution = Math.max(BASE_RESOLUTION_SCALE, renderScale);
-
-  // §10.2 — there is no underlay any more, baked or otherwise.
-  //
-  // The casing existed to separate two paths running side by side on a dense board.
-  // A flat single-ink arrow separates them with the white page instead, so eighty
-  // extra <Path> nodes now buy nothing: this used to be ~15ms of a ~22ms re-render on
-  // the critical path of every tap at 86 arrows, and it is simply gone. `tier` is
-  // still computed because the moving-arrow layers take it.
 
   // §13 — the board is rasterised at `resolution` and displayed at 1.0. The scaling
   // has to happen on a plain RN View: react-native-svg treats a `transform` in the
@@ -89,7 +85,7 @@ function BoardBase({
           </Defs>
 
           <G clipPath="url(#board-clip)">
-            <DotGrid cells={dots} cellSize={cellSize} />
+            <DotGrid cells={dots} cellSize={cellSize} night={night} />
 
             {arrows.map((arrow, index) => {
               const visual = arrowStates[index];
@@ -103,9 +99,11 @@ function BoardBase({
                 <ArrowRenderer
                   key={arrow.id}
                   arrow={arrow}
-                  index={index}
+                  size={size}
+                  gold={index === goldIndex}
+                  link={links.includes(index)}
+                  night={night}
                   cellSize={cellSize}
-                  tier={tier}
                   guided={index === guidedArrow}
                   highlighted={visual.highlighted}
                   pulsing={visual.pulsing}

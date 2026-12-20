@@ -28,7 +28,7 @@ import {FEATURES} from '../app/featureFlags';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '2.0.0';
 
 /** §5.9 — three toggles, four chevron rows. Nothing else. */
 export function SettingsScreen({navigation}: Props): React.JSX.Element {
@@ -76,6 +76,13 @@ export function SettingsScreen({navigation}: Props): React.JSX.Element {
                 Haptics.selection();
               }
             }}
+          />
+          <View style={styles.divider} />
+          <Toggle
+            icon={<AppIcon name="sparkle" color={theme.brand.tagline} />}
+            label="Midnight board"
+            value={save.nightBoard}
+            onChange={next => SaveStore.update({nightBoard: next})}
           />
         </Panel>
 

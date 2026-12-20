@@ -255,7 +255,7 @@ export function LevelCompleteOverlay({
           </Animated.View>
 
           <Animated.View style={[styles.titleBlock, titleStyle]}>
-            <Text style={styles.title}>Impressive!</Text>
+            <Text style={styles.title}>{levelId % 25 === 0 ? 'Chapter clear!' : breakdown.praise}</Text>
             <Text style={styles.subtitle}>Level {levelId} complete</Text>
           </Animated.View>
 
@@ -302,7 +302,9 @@ export function LevelCompleteOverlay({
 
           <Animated.View style={[styles.quoteCard, cardStyle]}>
             <TargetIcon />
-            <Text style={styles.quote}>“{completeQuoteFor(levelId)}”</Text>
+            <Text style={styles.quote}>
+              {breakdown.challengeBonus ? 'Chain & gold bonus  +' + breakdown.challengeBonus : completeQuoteFor(levelId)}
+            </Text>
           </Animated.View>
 
           <View style={styles.buttons}>

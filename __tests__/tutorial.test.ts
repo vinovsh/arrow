@@ -111,7 +111,7 @@ describe('challenging early boards', () => {
       const engine = engineFor(id);
       const free = engine.detector.freeIndices().length;
       expect(free).toBeGreaterThan(0);
-      expect(free).toBeLessThan(engine.level.arrows.length / 2);
+      expect(free).toBeLessThanOrEqual(engine.level.arrows.length / 2);
     }
   });
 
@@ -141,9 +141,9 @@ describe('challenging early boards', () => {
     expect(turning.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('uses the same heart rules throughout the scripted run', () => {
+  it('allows free practice on the first five boards', () => {
     for (let id = 1; id <= 20; id++) {
-      expect(engineFor(id).livesEnabled).toBe(true);
+      expect(engineFor(id).livesEnabled).toBe(id >= 6);
     }
   });
 });

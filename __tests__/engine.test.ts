@@ -143,8 +143,8 @@ describe('GameEngine tap resolution', () => {
     expect(engine.resolveTap(0).kind).toBe('ignored');
   });
 
-  it('costs exactly one heart per blocked tap at every level', () => {
-    for (const id of [1, 5, 15, 20]) {
+  it('costs exactly one heart per blocked tap after practice', () => {
+    for (const id of [6, 15, 20, 250, 500]) {
       const engine = new GameEngine(
         makeLevel(
           [arrow('a', [[0, 0]], 'R'), arrow('b', [[3, 0]], 'D')],
@@ -168,7 +168,7 @@ describe('GameEngine tap resolution', () => {
 
   it('resumes the same board with one earned heart', () => {
     const engine = new GameEngine(
-      makeLevel([arrow('a', [[0, 0]], 'R'), arrow('b', [[3, 0]], 'D')]),
+      makeLevel([arrow('a', [[0, 0]], 'R'), arrow('b', [[3, 0]], 'D')], 5, 6),
     );
     for (let i = 0; i < 3; i++) {
       engine.resolveTap(0);

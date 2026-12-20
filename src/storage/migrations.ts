@@ -4,9 +4,10 @@
  * recoverable bestScore.
  */
 
-export const SAVE_KEY = 'arrow-escape/save/v1';
+export const PREVIOUS_SAVE_KEY = 'arrow-escape/save/v1';
+export const SAVE_KEY = 'arrow-escape/flight/v3';
 export const CURRENT_SCHEMA_VERSION = 1;
-export const CAMPAIGN_VERSION = 2;
+export const CAMPAIGN_VERSION = 3;
 
 export interface SaveData {
   schemaVersion: 1;
@@ -19,6 +20,8 @@ export interface SaveData {
   levelBestTimes: Record<number, number>;
   bestScore: number;
   soundEnabled: boolean;
+  nightBoard: boolean;
+  legacyAccess: number;
   musicEnabled: boolean;
   vibrationEnabled: boolean;
   tutorialCompleted: boolean;
@@ -35,6 +38,8 @@ export function defaultSave(): SaveData {
     levelScores: {},
     levelBestTimes: {},
     bestScore: 0,
+    nightBoard: false,
+    legacyAccess: 1,
     soundEnabled: true,
     musicEnabled: true,
     vibrationEnabled: true,
@@ -125,12 +130,29 @@ export function migrate(raw: unknown): SaveData {
       Number.MAX_SAFE_INTEGER,
     ),
     bestScore: Math.max(storedBest, derivedBest),
+    nightBoard: bool(raw.nightBoard, false),
+    legacyAccess: typeof raw.legacyAccess === 'number' ?
+      Math.min(500, Math.max(1, Math.floor(raw.legacyAccess))) : 1,
     soundEnabled: bool(raw.soundEnabled, base.soundEnabled),
     musicEnabled: bool(raw.musicEnabled, base.musicEnabled),
     vibrationEnabled: bool(raw.vibrationEnabled, base.vibrationEnabled),
     tutorialCompleted: bool(raw.tutorialCompleted, base.tutorialCompleted),
     tutorialStepsSeen: numberArray(raw.tutorialStepsSeen),
   };
+  if (raw.campaignVersion === 2) {
+    const unlocked = result.completedLevels.reduce(
+      (high, id) => Math.max(high, id + 1), result.currentLevel,
+    );
+    // Keep the previous key intact. Only unlocks transfer to the redesigned boards.
+    return {
+      ...base,
+      legacyAccess: Math.min(500, Math.floor(unlocked)),
+      bestScore: result.bestScore,
+      soundEnabled: result.soundEnabled,
+      musicEnabled: result.musicEnabled,
+      vibrationEnabled: result.vibrationEnabled,
+    };
+  }
   if (raw.campaignVersion !== CAMPAIGN_VERSION) {
     return {
       ...base,

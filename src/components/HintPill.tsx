@@ -18,6 +18,7 @@ interface Props {
   remaining: number;
   onPress: () => void;
   disabled?: boolean;
+  rewardAvailable?: boolean;
   /** §3.3 / §6 — pulses once when the player is stuck, and on level 7's coach mark. */
   pulsing?: boolean;
 }
@@ -27,6 +28,7 @@ export function HintPill({
   remaining,
   onPress,
   disabled = false,
+  rewardAvailable = false,
   pulsing = false,
 }: Props): React.JSX.Element {
   const scale = useSharedValue(1);
@@ -52,24 +54,24 @@ export function HintPill({
     <Animated.View style={style}>
       <ClickPressable
         accessibilityRole="button"
-        accessibilityLabel={`Use hint, ${remaining} left`}
-        disabled={disabled || remaining === 0}
+        accessibilityLabel={rewardAvailable ? 'Watch an ad for a hint' : `Use hint, ${remaining} left`}
+        disabled={disabled || (remaining === 0 && !rewardAvailable)}
         onPress={() => {
           Haptics.selection();
           onPress();
         }}>
         <LinearGradient
-          colors={[theme.bg.panel, theme.bg.panel]}
+          colors={['#FFE577', '#FFC342']}
           start={{x: 0, y: 0}}
           end={{x: 0, y: 1}}
           style={[
             styles.pill,
-            (disabled || remaining === 0) && styles.disabled,
+            (disabled || (remaining === 0 && !rewardAvailable)) && styles.disabled,
           ]}>
           <Text style={styles.icon}>💡</Text>
           <Text style={styles.label}>Hint</Text>
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>{remaining}</Text>
+            <Text style={styles.badgeText}>{rewardAvailable ? '+' : remaining}</Text>
           </View>
         </LinearGradient>
       </ClickPressable>
@@ -80,16 +82,16 @@ export function HintPill({
 const styles = StyleSheet.create({
   pill: {
     minHeight: 56,
-    paddingHorizontal: theme.space.lg,
+    paddingHorizontal: 14,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: theme.bg.border,
+    borderColor: theme.pastel.yellow,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.space.sm,
+    gap: 5,
   },
   disabled: {opacity: 0.4},
-  icon: {fontSize: 27},
+  icon: {fontSize: 23},
   label: {...typography.ui(15), color: theme.text.primary},
   badge: {
     position: 'absolute',

@@ -6,6 +6,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import {AppIcon} from '../components/AppIcon';
 import {ClickPressable} from '../components/ClickPressable';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -28,9 +29,6 @@ import {HintModal} from '../components/HintModal';
 import {PauseOverlay} from '../components/PauseOverlay';
 import {OutOfLivesOverlay} from '../components/OutOfLivesOverlay';
 import {LevelCompleteOverlay} from '../components/LevelCompleteOverlay';
-import {LeaderboardOverlay} from '../components/LeaderboardOverlay';
-import {climbFor} from '../game/leaderboard/board';
-import type {Climb} from '../game/leaderboard/board';
 import {Board} from '../game/renderer/Board';
 import {EscapingArrow} from '../game/renderer/EscapingArrow';
 import {ShakingArrow} from '../game/renderer/ShakingArrow';
@@ -64,8 +62,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Game'>;
 
 /** Reserve space for controls and progress; the gesture viewport takes the rest. */
 const HEADER_HEIGHT = GAME_HEADER_HEIGHT;
-const FOOTER_HEIGHT = 104;
-const COACH_HEIGHT = 56;
+const FOOTER_HEIGHT = 110;
+const COACH_HEIGHT = 48;
 /** §9.3 — the blocker outline holds for 300ms. */
 const BLOCKER_HIGHLIGHT_MS = 300;
 /** §3.3 — the silent assist pulses one valid arrow for 1.2s at 60% strength. */
@@ -127,7 +125,13 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
     seconds: number | null;
     isNew: boolean;
   } | null>(null);
-  const [climb, setClimb] = useState<Climb | null>(null);
+  const [extraHintUsed, setExtraHintUsed] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const finished = useRef(false);
+  const attempt = useRef(0);
+  const leaving = useRef(false);
+  const generation = attempt.current;
+  const night = SaveStore.data.nightBoard;
   const [coachMark, setCoachMark] = useState<ActiveCoachMark | null>(null);
   const [reaction, setReaction] = useState<Reaction | null>(null);
   const reactionMilestones = useRef(new ReactionMilestones());
@@ -152,6 +156,21 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
    * actually be empty.
    */
   const inFlight = useRef(0);
+
+  // Ignore stale timers and UI-thread completions from the previous attempt.
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const clearTimers = useCallback(() => {
+    timers.current.forEach(timer => clearTimeout(timer));
+    timers.current.clear();
+  }, []);
+  const schedule = useCallback((fn: () => void, delay: number) => {
+    const timer = setTimeout(() => {
+      timers.current.delete(timer);
+      fn();
+    }, delay);
+    timers.current.add(timer);
+  }, []);
+  useEffect(() => clearTimers, [clearTimers]);
 
   const assistUsed = useRef(false);
   const assistEscalated = useRef(false);
@@ -212,6 +231,7 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
       return;
     }
     preloadAround(level.id);
+    finished.current = false;
     setVisuals(level.arrows.map(freshVisual));
     inFlight.current = 0;
     reactionMilestones.current.reset();
@@ -230,7 +250,7 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
   // §3.3 — struggle detection. Polled rather than driven by taps, because two of its
   // three triggers are about time passing with nothing happening.
   useEffect(() => {
-    if (!engine || complete || paused) {
+    if (!engine || complete || paused || hintModal || outOfLives) {
       return;
     }
     const timer = setInterval(() => {
@@ -241,7 +261,7 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
         ) {
           assistEscalated.current = true;
           setHintPillPulsing(true);
-          setTimeout(() => setHintPillPulsing(false), 1400);
+          schedule(() => setHintPillPulsing(false), 1400);
         }
         return;
       }
@@ -260,21 +280,24 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
       // No modal, no text, no sound, no score penalty (§3.3).
       assistUsed.current = true;
       patchVisual(suggestion, {pulsing: true});
-      setTimeout(
+      schedule(
         () => patchVisual(suggestion, {pulsing: false}),
         ASSIST_PULSE_MS,
       );
     }, IDLE_POLL_MS);
     return () => clearInterval(timer);
-  }, [engine, complete, paused, patchVisual]);
+  }, [engine, complete, paused, hintModal, outOfLives, patchVisual, schedule]);
 
   // ------------------------------------------------------------------ tap
 
   const finishLevel = useCallback(() => {
-    if (!engine) {
+    if (!engine || finished.current) {
       return;
     }
+    finished.current = true;
+    engine.pause();
     const breakdown = computeScore({
+      challengeBonus: engine.challenge.bonus,
       n: engine.level.arrows.length,
       blockedTaps: engine.blockedTaps,
       hintsUsed: engine.hintsUsed,
@@ -283,19 +306,12 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
     });
     const isHigh = SaveStore.isNewHighScore(engine.level.id, breakdown.total);
     const previousTime = SaveStore.bestTimeFor(engine.level.id);
-    // The standings are read either side of the write: `bestScore` is the lifetime
-    // total (§11) and moves by this level's gain, so these two numbers are exactly
-    // what the climb animation needs. One `Date.now()` for both, so the only thing
-    // that differs between the two boards is the player.
-    const lifetimeBefore = SaveStore.data.bestScore;
     SaveStore.recordCompletion(
       engine.level.id,
       breakdown.stars,
       breakdown.total,
       breakdown.elapsedSeconds,
     );
-    const lifetimeAfter = SaveStore.data.bestScore;
-    setClimb(climbFor(lifetimeBefore, lifetimeAfter, Date.now()));
     // §15 — always flushed on level complete, never left to the debounce.
     void SaveStore.flush();
 
@@ -326,30 +342,33 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
   // (`inFlight`). Both conditions are needed — see the note on `inFlight`.
   const onEscapeComplete = useCallback(
     (index: number) => {
+      if (generation !== attempt.current || !engine || engine.stateOf(index) !== 'escaped') {
+        return;
+      }
       patchVisual(index, {state: 'escaped'});
       inFlight.current = Math.max(0, inFlight.current - 1);
       if (engine && engine.activeCount === 0 && inFlight.current === 0) {
         finishLevel();
       }
     },
-    [engine, patchVisual, finishLevel],
+    [engine, patchVisual, finishLevel, generation],
   );
 
   const onShakeComplete = useCallback(
     (index: number) => {
-      patchVisual(index, {shaking: false});
+      if (generation === attempt.current) {
+        patchVisual(index, {shaking: false});
+      }
     },
-    [patchVisual],
+    [patchVisual, generation],
   );
 
   const handleTap = useCallback(
-    (boardX: number, boardY: number, scale: number) => {
-      // Stamped first, before anything else in this handler can cost time. This is
-      // the instant the player means by "when I tap", and the flight is measured
-      // from it.
-      const tappedAt = Date.now();
+    (boardX: number, boardY: number, scale: number, releasedAt: number) => {
+      // Stamp the flight on the UI thread at release, before crossing into JS.
+      const tappedAt = releasedAt;
       trace('handleTap entered');
-      if (!engine || complete || paused || outOfLives) {
+      if (!engine || complete || paused || outOfLives || hintModal || finished.current || generation !== attempt.current) {
         return;
       }
       if (coachMark && engine.level.id !== 1) {
@@ -387,8 +406,13 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
         // arrow cannot be tapped again and whatever it was blocking is free to tap
         // immediately rather than waiting out the flight.
         inFlight.current += 1;
+        if (outcome.boardCleared) {
+          engine.pause();
+        }
         patchVisual(outcome.arrowIndex, {
           state: 'escaping',
+          shaking: false,
+          pulsing: false,
           escapeStartedAt: tappedAt,
         });
         trace('setState escaping dispatched');
@@ -412,7 +436,7 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
         // §2.2 — flash the *blocker*. On a dense board "why didn't that move?" is
         // otherwise unanswerable, and this is the single highest-value cue here.
         patchVisual(outcome.blockerIndex, {highlighted: true});
-        setTimeout(
+        schedule(
           () => patchVisual(outcome.blockerIndex, {highlighted: false}),
           BLOCKER_HIGHLIGHT_MS,
         );
@@ -427,7 +451,7 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
             x: blocker.headCentre.x,
             y: blocker.headCentre.y,
           });
-          setTimeout(
+          schedule(
             () => setOffscreenBlocker(null),
             BLOCKER_HIGHLIGHT_MS + 200,
           );
@@ -462,6 +486,9 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
       complete,
       paused,
       outOfLives,
+      generation,
+      hintModal,
+      schedule,
       coachMark,
       metrics.cellSize,
       patchVisual,
@@ -470,18 +497,52 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
 
   // ------------------------------------------------------------------ hint
 
-  const useHint = useCallback(() => {
-    if (!engine) {
+  const openHint = useCallback(() => {
+    if (!engine || !engine.activeCount || rewardInFlight.current) {
       return;
     }
+    engine.pause();
+    setRewardError(null);
+    setCooldown(Math.ceil(hintsRef.current.cooldownRemainingMs() / 1000));
+    setHintModal(true);
+  }, [engine]);
+
+  useEffect(() => {
+    if (!hintModal || !cooldown) {
+      return;
+    }
+    const timer = setInterval(() => {
+      setCooldown(Math.ceil(hintsRef.current.cooldownRemainingMs() / 1000));
+    }, 250);
+    return () => clearInterval(timer);
+  }, [hintModal, cooldown, rewardLoading]);
+
+  const closeHint = useCallback(() => {
+    if (rewardInFlight.current) {
+      return;
+    }
+    setRewardError(null);
     setHintModal(false);
-    if (!hintsRef.current.consume()) {
+    engine?.resume();
+  }, [engine]);
+
+  const revealHint = useCallback((rewarded = false) => {
+    if (!engine || !engine.activeCount) {
       return;
     }
-    const index = hintsRef.current.suggest(engine.detector);
-    if (index < 0) {
+    const goal = engine.challenge.gold;
+    const target = goal && engine.challenge.goldActive
+      ? goal.prerequisites.find(i => engine.detector.isFree(i)) ?? goal.index
+      : -1;
+    const index = target >= 0 && engine.detector.isFree(target)
+      ? target
+      : hintsRef.current.suggest(engine.detector);
+    if (index < 0 || (!rewarded && !hintsRef.current.consume())) {
       return;
     }
+    engine.resume();
+    setHintModal(false);
+    setRewardError(null);
     // §3.4 — using a hint forfeits three stars and the Perfect bonus. Nothing else.
     engine.hintsUsed++;
     setHintsRemaining(hintsRef.current.remaining);
@@ -490,12 +551,12 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
 
     const reveal = (): void => {
       patchVisual(index, {pulsing: true});
-      setTimeout(() => patchVisual(index, {pulsing: false}), ASSIST_PULSE_MS);
+      schedule(() => patchVisual(index, {pulsing: false}), ASSIST_PULSE_MS);
     };
 
     // §3.4 — on boards of 40+ arrows the hint first brings its target on-screen.
     // Without this, a hint on a zoomed-in 14x14 board can point off-screen.
-    if (engine.level.arrows.length >= HINT_AUTOFOCUS_ARROWS) {
+    if (engine.level.arrows.length >= HINT_AUTOFOCUS_ARROWS || (viewportRef.current?.currentScale() ?? 1) > 1.05) {
       const geometry = buildArrowGeometry(
         engine.level.arrows[index],
         metrics.cellSize,
@@ -505,11 +566,38 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
         geometry.headCentre.y,
         HINT_FOCUS_SCALE,
       );
-      setTimeout(reveal, 320);
+      schedule(reveal, 320);
     } else {
       reveal();
     }
-  }, [engine, metrics.cellSize, patchVisual]);
+  }, [engine, metrics.cellSize, patchVisual, schedule]);
+
+  const watchForHint = useCallback(async () => {
+    if (!engine || !engine.livesEnabled || hintsRef.current.remaining ||
+        rewardInFlight.current || extraHintUsed || !Ads.enabled) {
+      return;
+    }
+    rewardInFlight.current = true;
+    setRewardLoading(true);
+    setRewardError(null);
+    try {
+      const earned = await Ads.showRewarded('extra-hint');
+      if (engineRef.current !== engine || generation !== attempt.current) {
+        return;
+      }
+      if (earned) {
+        setExtraHintUsed(true);
+        revealHint(true);
+      } else {
+        setRewardError('The video ended early. You can keep playing for free.');
+      }
+    } catch {
+      setRewardError('No video available. You can keep playing for free.');
+    } finally {
+      rewardInFlight.current = false;
+      setRewardLoading(false);
+    }
+  }, [engine, extraHintUsed, generation, revealHint]);
 
   // ------------------------------------------------------------------ controls
 
@@ -517,7 +605,19 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
     if (!engine || !level) {
       return;
     }
+    if (rewardInFlight.current) {
+      return;
+    }
+    clearTimers();
+    attempt.current++;
+    finished.current = false;
     engine.restart();
+    setExtraHintUsed(false);
+    setHintModal(false);
+    setOffscreenBlocker(null);
+    setHintPillPulsing(false);
+    setCoachMark(tutorialRef.current?.onLevelStart() ?? null);
+    firstBlockSeen.current = false;
     reactionMilestones.current.reset();
     setReaction(null);
     hintsRef.current.reset();
@@ -533,40 +633,20 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
     assistUsed.current = false;
     assistEscalated.current = false;
     viewportRef.current?.reset();
-  }, [engine, level]);
+  }, [engine, level, clearTimers]);
 
   const goToNextLevel = useCallback(() => {
-    if (!level) {
+    if (!level || leaving.current) {
       return;
     }
+    leaving.current = true;
     const next = level.id + 1;
-    setComplete(null);
-    setShowLeaderboard(false);
-    setClimb(null);
-    // §16 — the only interstitial seam in the game, and it sits *between* levels:
-    // never during play, never during an animation, never during the win sequence.
-    // NoopAdService is the only binding in v1, so this resolves immediately.
-    void Ads.maybeShowInterstitial(level.id);
     if (next > TOTAL_LEVELS) {
       navigation.navigate('Home');
       return;
     }
     navigation.replace('Game', {levelId: next});
   }, [level, navigation]);
-
-  // Level complete hands over to the standings, every level. The old score-breakdown
-  // step between them was one more CONTINUE to press for a table of numbers the
-  // player had already watched count up; the leaderboard is where the level's points
-  // actually go somewhere.
-  const [showLeaderboard, setShowLeaderboard] = useState(false);
-
-  const onCompleteNext = useCallback(() => {
-    if (climb) {
-      setShowLeaderboard(true);
-      return;
-    }
-    goToNextLevel();
-  }, [climb, goToNextLevel]);
 
   if (!level || !engine) {
     return (
@@ -581,8 +661,13 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
     );
   }
 
-  const modalOpen = paused || hintModal || outOfLives || complete !== null;
-  const activeIndices = engine.detector.activeIndices();
+  const modalOpen = paused || hintModal || outOfLives || complete !== null || engine.activeCount === 0;
+  const allowHintAd = engine.livesEnabled && !extraHintUsed && Ads.enabled && hintsRemaining === 0;
+  const challenge = engine.challenge;
+  const tip = challenge.message || (level.id < 5 ? 'Tap any part of an arrow' :
+    challenge.released.length ? 'Tap a green dot to link exits' :
+    level.id % 25 === 0 ? 'Chapter finale' : 'Link newly opened exits for bonus points');
+
 
   return (
     <View
@@ -603,9 +688,10 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
         levelId={level.id}
         band={level.band}
         hearts={hearts}
-        remaining={visuals.filter(visual => visual.state === 'active').length}
+        remaining={engine.activeCount}
         onBack={() => navigation.navigate('Home')}
         onPause={() => {
+          if (modalOpen) {return;}
           engine.pause();
           setPaused(true);
         }}
@@ -615,9 +701,7 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
       <View style={styles.coachSlot}>
         {(!coachMark || level.id === 1) && (
           <LevelProgress
-            cleared={
-              visuals.filter(visual => visual.state === 'escaped').length
-            }
+            cleared={level.arrows.length - engine.activeCount}
             total={level.arrows.length}
           />
         )}
@@ -632,7 +716,7 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
         )}
       </View>
       <View style={styles.boardArea}>
-        <View pointerEvents="none" style={styles.boardCard} />
+        <View pointerEvents="none" style={[styles.boardCard, night && styles.midnight]} />
         <BoardViewport
           ref={viewportRef}
           boardSize={metrics.size}
@@ -644,7 +728,7 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
             setRenderScale(scale);
             setLiveScale(scale);
           }}>
-          <View style={styles.boardStack}>
+          <View style={[styles.boardStack, night && styles.midnight]}>
             <Board
               level={level}
               guidedArrow={
@@ -652,6 +736,9 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
               }
               cellSize={metrics.cellSize}
               arrowStates={visuals}
+              goldIndex={challenge.goldActive ? challenge.gold?.index : undefined}
+              links={level.id > 1 ? challenge.released : []}
+              night={night}
               renderScale={renderScale}
             />
             {level.id === 1 && coachMark && coachMark.arrowIndex >= 0 && (
@@ -669,7 +756,7 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
               if (visual.state === 'escaping') {
                 return (
                   <EscapingArrow
-                    key={`${level.arrows[index].id}-escape`}
+                    key={`${generation}-${level.arrows[index].id}-escape`}
                     arrow={level.arrows[index]}
                     index={index}
                     gridSize={level.gridSize}
@@ -684,7 +771,7 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
               if (visual.shaking) {
                 return (
                   <ShakingArrow
-                    key={`${level.arrows[index].id}-shake`}
+                    key={`${generation}-${level.arrows[index].id}-shake`}
                     arrow={level.arrows[index]}
                     index={index}
                     gridSize={level.gridSize}
@@ -718,11 +805,19 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
 
       <View style={styles.footer}>
         <View style={styles.footerActions}>
+          <ClickPressable
+            style={styles.restart} accessibilityRole="button"
+            accessibilityLabel="Restart level" disabled={modalOpen}
+            onPress={restart}>
+            <AppIcon name="restart" color={menuTheme.brand.tagline} size={23} />
+            <Text style={styles.restartLabel}>Restart</Text>
+          </ClickPressable>
           <HintPill
+            rewardAvailable={allowHintAd}
             remaining={hintsRemaining}
             pulsing={hintPillPulsing}
             disabled={modalOpen}
-            onPress={() => setHintModal(true)}
+            onPress={openHint}
           />
           <FitButton
             visible
@@ -730,16 +825,27 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
             onPress={() => viewportRef.current?.reset()}
           />
         </View>
-        <Text style={styles.footerTip}>Tap an arrow to let it glide away</Text>
+        <Text style={[styles.footerTip, challenge.goldActive && styles.goldText]}
+          numberOfLines={1} adjustsFontSizeToFit>
+          {tip}
+        </Text>
       </View>
 
       <HintModal
         visible={hintModal}
-        level={level}
-        activeIndices={activeIndices}
         remaining={hintsRemaining}
-        onConfirm={useHint}
-        onCancel={() => setHintModal(false)}
+        rewarded={allowHintAd}
+        loading={rewardLoading}
+        cooldown={cooldown}
+        error={rewardError}
+        onConfirm={() => {
+          if (allowHintAd) {
+            void watchForHint();
+          } else {
+            revealHint();
+          }
+        }}
+        onCancel={closeHint}
       />
 
       <PauseOverlay
@@ -755,9 +861,8 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
           navigation.navigate('Home');
         }}
         onHint={() => {
-          engine.resume();
           setPaused(false);
-          setHintModal(true);
+          openHint();
         }}
       />
 
@@ -807,13 +912,13 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
 
       {complete && reaction?.kind !== 'complete' && (
         <LevelCompleteOverlay
-          visible={complete !== null && !showLeaderboard}
+          visible={complete !== null}
           breakdown={complete}
           newHighScore={newHighScore}
           levelId={level.id}
           newBestTime={bestTime?.isNew ?? false}
           levelsCompleted={SaveStore.data.completedLevels.length}
-          onNext={onCompleteNext}
+          onNext={goToNextLevel}
           onHome={() => navigation.navigate('Home')}
         />
       )}
@@ -837,9 +942,9 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
               if (index < 0) {
                 return;
               }
-              setTimeout(() => {
+              schedule(() => {
                 patchVisual(index, {pulsing: true});
-                setTimeout(() => patchVisual(index, {pulsing: false}), 400);
+                schedule(() => patchVisual(index, {pulsing: false}), 400);
               }, step * 220);
             });
           }}
@@ -847,14 +952,6 @@ export function GameScreen({route, navigation}: Props): React.JSX.Element {
         />
       )}
 
-      {climb && (
-        <LeaderboardOverlay
-          visible={showLeaderboard}
-          climb={climb}
-          onNext={goToNextLevel}
-          onHome={() => navigation.navigate('Home')}
-        />
-      )}
     </View>
   );
 }
@@ -867,6 +964,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
+  midnight: {backgroundColor: '#0B112A', borderColor: '#233B64'},
   boardArea: {flex: 1, alignItems: 'center', justifyContent: 'center'},
   boardCard: {
     position: 'absolute',
@@ -896,9 +994,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 24,
+    gap: 12,
   },
-  footerTip: {...typography.body(12), color: menuTheme.text.dim},
+  restart: {
+    minWidth: 70, height: 56, borderRadius: 20, paddingHorizontal: 8,
+    backgroundColor: menuTheme.bg.panel, borderColor: menuTheme.bg.border,
+    borderWidth: 1, alignItems: 'center', justifyContent: 'center',
+  },
+  restartLabel: {...typography.ui(11), color: menuTheme.text.primary},
+  goldText: {color: '#945100'},
+  footerTip: {...typography.ui(13), color: menuTheme.text.secondary, paddingHorizontal: 10},
   chevron: {
     position: 'absolute',
     right: 4,

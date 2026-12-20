@@ -45,10 +45,10 @@ function Heart({
   const wasFull = useRef(full);
   useEffect(() => {
     opacity.value = withDelay(
-      visible ? 420 + index * 110 : 0,
+      visible ? 120 + index * 55 : 0,
       withTiming(visible ? 1 : 0, {duration: 220}),
     );
-    scale.value = withDelay(420 + index * 110, withTiming(1, {duration: 260}));
+    scale.value = withDelay(120 + index * 55, withTiming(1, {duration: 260}));
     return () => {
       cancelAnimation(opacity);
       cancelAnimation(scale);

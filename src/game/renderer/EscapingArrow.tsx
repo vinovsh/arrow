@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef} from 'react';
+import React, {useLayoutEffect, useMemo, useRef} from 'react';
 import {StyleSheet} from 'react-native';
 import Svg, {Path} from 'react-native-svg';
 import Animated, {
@@ -60,7 +60,7 @@ function EscapingArrowBase({
   const launchTime = useRef(startedAt ?? Date.now()).current;
   const initial = Math.min(
     1,
-    Math.max(0, (Date.now() - launchTime) / duration),
+    Math.max(8, Date.now() - launchTime) / duration,
   );
   const progress = useSharedValue(initial);
   const complete = useRef(false);
@@ -73,8 +73,8 @@ function EscapingArrowBase({
     },
     [onComplete],
   );
-  useEffect(() => {
-    const elapsed = Math.max(0, Date.now() - launchTime);
+  useLayoutEffect(() => {
+    const elapsed = Math.max(8, Date.now() - launchTime);
     progress.value = Math.min(1, elapsed / duration);
     if (elapsed >= duration) {
       finish(index);
@@ -125,22 +125,25 @@ function EscapingArrowBase({
     minY -= cellSize;
     maxX += cellSize;
     maxY += cellSize;
+    // Clip at the viewport. A long tail must travel beyond this point but
+    // allocating a texture as long as the entire unwound path wastes memory.
+    const extent = gridSize * cellSize + clearance + cellSize;
     switch (arrow.direction) {
       case 'R':
-        maxX += travel;
+        maxX = extent;
         break;
       case 'L':
-        minX -= travel;
+        minX = -clearance - cellSize;
         break;
       case 'D':
-        maxY += travel;
+        maxY = extent;
         break;
       case 'U':
-        minY -= travel;
+        minY = -clearance - cellSize;
         break;
     }
     return {x: minX, y: minY, width: maxX - minX, height: maxY - minY};
-  }, [arrow, cellSize, travel]);
+  }, [arrow, cellSize, gridSize, clearance]);
   return (
     <Svg
       width={bounds.width}

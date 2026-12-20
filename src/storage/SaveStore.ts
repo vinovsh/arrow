@@ -3,6 +3,7 @@ import {AppState} from 'react-native';
 import type {AppStateStatus, NativeEventSubscription} from 'react-native';
 import {
   CURRENT_SCHEMA_VERSION,
+  PREVIOUS_SAVE_KEY,
   SAVE_KEY,
   defaultSave,
   migrate,
@@ -43,7 +44,8 @@ class SaveStoreImpl {
       return this.state;
     }
     try {
-      const raw = await AsyncStorage.getItem(SAVE_KEY);
+      const raw = (await AsyncStorage.getItem(SAVE_KEY)) ??
+        (await AsyncStorage.getItem(PREVIOUS_SAVE_KEY));
       this.state = raw ? migrate(JSON.parse(raw)) : defaultSave();
     } catch {
       // Unreadable or unparseable storage must never block a launch (§15).
@@ -121,7 +123,8 @@ class SaveStoreImpl {
 
   isUnlocked(levelId: number): boolean {
     // §3.5 — levels unlock by completion alone. No star gates, no coins.
-    return levelId === 1 || this.state.completedLevels.includes(levelId - 1);
+    return (levelId >= 1 && levelId <= this.state.legacyAccess) ||
+      this.state.completedLevels.includes(levelId - 1);
   }
 
   starsFor(levelId: number): 0 | 1 | 2 | 3 {

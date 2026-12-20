@@ -3,6 +3,7 @@ import {clamp} from '../../utils/math';
 export interface ScoreInput {
   /** Level arrow count — every tolerance below scales with it (§11). */
   n: number;
+  challengeBonus?: number;
   blockedTaps: number;
   hintsUsed: number;
   elapsedSeconds: number;
@@ -11,6 +12,7 @@ export interface ScoreInput {
 
 export interface ScoreBreakdown {
   levelScore: number;
+  challengeBonus?: number;
   movesBonus: number;
   perfectBonus: number;
   speedBonus: number;
@@ -125,7 +127,8 @@ export function computeScore(input: ScoreInput): ScoreBreakdown {
   const speedBonus = Math.round(
     400 * clamp((parTime * 1.6 - elapsedSeconds) / parTime, 0, 1),
   );
-  const total = levelScore + movesBonus + perfectBonus + speedBonus;
+  const challengeBonus = input.challengeBonus ?? 0;
+  const total = levelScore + movesBonus + perfectBonus + speedBonus + challengeBonus;
 
   // A hint forfeits three stars and the Perfect bonus, nothing else (§3.4).
   const stars = computeStars(n, blockedTaps, hintsUsed);
@@ -133,6 +136,7 @@ export function computeScore(input: ScoreInput): ScoreBreakdown {
 
   return {
     levelScore,
+    challengeBonus,
     movesBonus,
     perfectBonus,
     speedBonus,

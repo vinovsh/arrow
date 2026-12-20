@@ -40,7 +40,7 @@ export function LevelSelectionScreen({navigation}: Props): React.JSX.Element {
       <MenuBackdrop />
       <MenuHeader
         title="Levels"
-        subtitle={`Levels ${first}–${last} · ${TOTAL_LEVELS} total`}
+        subtitle={`Chapter ${page + 1} · Levels ${first}–${last}`}
         onBack={() => navigation.goBack()}
       />
       <FlatList
@@ -89,6 +89,11 @@ export function LevelSelectionScreen({navigation}: Props): React.JSX.Element {
                 <StarRow stars={stars} size={13} />
               ) : (
                 <Text style={styles.lock}>🔒</Text>
+              )}
+              {item.id % 5 === 0 && (
+                <Text numberOfLines={1} style={[styles.tutorial, current && styles.white]}>
+                  {item.id % 25 === 0 ? 'Finale' : 'Gold'}
+                </Text>
               )}
               {item.id === 1 && (
                 <Text style={[styles.tutorial, current && styles.white]}>

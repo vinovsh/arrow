@@ -11,7 +11,7 @@ describe('save migration (§15)', () => {
   it('keeps good fields when neighbouring ones are corrupt', () => {
     const result = migrate({
       schemaVersion: 1,
-      campaignVersion: 2,
+      campaignVersion: 3,
       currentLevel: 41,
       completedLevels: [1, 2, 'three', null, 4],
       levelStars: {1: 3, 2: 'gold', 3: 9},
@@ -63,6 +63,18 @@ describe('save migration (§15)', () => {
       migrate({...next, currentLevel: 5, completedLevels: [1, 2, 3, 4]})
         .currentLevel,
     ).toBe(5);
+  });
+
+  it('imports earned access without mixing times and stars across boards', () => {
+    for (const currentLevel of [1, 250, 500, 501]) {
+      const upgraded = migrate({...defaultSave(), campaignVersion: 2, currentLevel,
+        levelStars: {1: 3}, levelScores: {1: 400}, bestScore: 1234, musicEnabled: false});
+      expect(upgraded.legacyAccess).toBe(Math.min(currentLevel, 500));
+      expect(upgraded.bestScore).toBe(1234);
+      expect(upgraded.levelStars).toEqual({});
+      expect(upgraded.musicEnabled).toBe(false);
+      expect(migrate(upgraded)).toEqual(upgraded);
+    }
   });
 
   it('never discards a recoverable bestScore (§15)', () => {

@@ -3,13 +3,13 @@
  * playtest tweak never means hunting through screens.
  */
 export const FEATURES = {
-  /** Each blocked arrow costs one heart, starting with the first level. */
-  livesFromLevel: 1,
+  /** The first five puzzles let the player practise freely. */
+  livesFromLevel: 6,
   /** §6 — scripted coach marks run to level 10, plus the zoom and hearts marks. */
   tutorialLastScriptedLevel: 4,
   zoomCoachMarkLevel: 3,
   heartsCoachMarkLevel: 2,
-  /** Google rewarded ads are offered only from the out-of-lives popup. */
+  /** Google rewarded ads are offered only for a life or an extra hint. */
   adsEnabled: true,
   /** §8.7 — 7 taps on the version string, and only in a debug build. */
   devMenuTapCount: 7,

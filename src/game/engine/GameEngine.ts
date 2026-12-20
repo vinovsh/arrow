@@ -1,3 +1,4 @@
+import {FlightChallenge} from './FlightChallenge';
 import type {ArrowState, Level} from '../models/types';
 import {CollisionDetector} from './CollisionDetector';
 import {HitTester, HIT_RADIUS_DP, MAX_HIT_RADIUS_CELLS} from './HitTester';
@@ -35,6 +36,7 @@ export const MAX_HEARTS = 3;
 export class GameEngine {
   readonly level: Level;
   readonly detector: CollisionDetector;
+  readonly challenge: FlightChallenge;
   readonly hitTester: HitTester;
   readonly livesEnabled: boolean;
 
@@ -52,6 +54,7 @@ export class GameEngine {
   constructor(level: Level) {
     this.level = level;
     this.detector = new CollisionDetector(level.gridSize, level.arrows);
+    this.challenge = new FlightChallenge(this.detector, level.id);
     this.hitTester = new HitTester(level.arrows);
     this.livesEnabled = level.id >= FEATURES.livesFromLevel;
     this.states = level.arrows.map(() => 'active' as ArrowState);
@@ -74,13 +77,16 @@ export class GameEngine {
 
   resume(): void {
     if (this.pausedAt !== null) {
-      this.pausedTotal += Date.now() - this.pausedAt;
+      const elapsed = Date.now() - this.pausedAt;
+      this.pausedTotal += elapsed;
+      this.lastMoveAt += elapsed;
       this.pausedAt = null;
     }
   }
 
   restart(): void {
     this.detector.reset();
+    this.challenge.reset();
     this.states = this.level.arrows.map(() => 'active' as ArrowState);
     this.blockedTaps = 0;
     this.hintsUsed = 0;
@@ -112,7 +118,7 @@ export class GameEngine {
   }
 
   get secondsSinceLastMove(): number {
-    return (Date.now() - this.lastMoveAt) / 1000;
+    return ((this.pausedAt ?? Date.now()) - this.lastMoveAt) / 1000;
   }
 
   get consecutiveBlockedTaps(): number {
@@ -163,6 +169,7 @@ export class GameEngine {
       this.states[arrowIndex] = 'escaping';
       const exitDistance = this.detector.exitDistance(arrowIndex);
       this.detector.remove(arrowIndex);
+      this.challenge.escape(arrowIndex, this.detector);
       this.states[arrowIndex] = 'escaped';
       this.consecutiveBlocked = 0;
       this.lastMoveAt = Date.now();
@@ -174,6 +181,7 @@ export class GameEngine {
       };
     }
 
+    this.challenge.breakChain();
     this.blockedTaps++;
     this.consecutiveBlocked++;
     let heartLost = false;
