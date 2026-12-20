@@ -77,32 +77,63 @@ jobs:
           retention-days: 14
   device:
     needs: apk
+    if: ${{ !cancelled() && (needs.apk.result == 'success' || startsWith(github.event.head_commit.message, '[device ')) }}
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      - name: Select this build or an earlier Android test run
+        id: source
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          id="$GITHUB_RUN_ID"
+          if [[ "$MESSAGE" =~ ^\[device\ ([0-9]+)\] ]]; then
+            id="${BASH_REMATCH[1]}"
+          fi
+          echo "run=$id" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           name: ArrowEscape-Android-test
-      - name: Make hardware acceleration available to this runner
-        run: sudo chown "$USER" /dev/kvm
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run }}
+      - name: Check APK and hardware acceleration
+        run: |
+          sha256sum ArrowEscape-2.0.0-test.apk
+          df -h "$HOME"
+          sudo chown "$USER" /dev/kvm
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
-      - name: Launch on Android 14 and clear the first board
-        timeout-minutes: 12
+      - name: Install Android 14 system image
+        timeout-minutes: 4
         run: |
-          sdkmanager "emulator" "system-images;android-34;google_apis;x86_64"
-          echo no | avdmanager create avd -n flight -k "system-images;android-34;google_apis;x86_64" -d pixel_5
-          "$ANDROID_HOME/emulator/emulator" -avd flight -no-window -no-audio -gpu swiftshader_indirect -no-boot-anim -no-snapshot -cores 2 > emulator.log 2>&1 &
-          adb wait-for-device
-          for n in {1..120}; do
-            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+          sdkmanager "emulator" "system-images;android-34;default;x86_64"
+          echo no | avdmanager create avd --force -n flight -k "system-images;android-34;default;x86_64" --device pixel_5
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          find "$HOME/.android" -name config.ini -path "*/flight.avd/*" -exec sed -i 's/^disk.dataPartition.size.*/disk.dataPartition.size=2048M/' {} \;
+      - name: Boot emulator with a bounded wait
+        timeout-minutes: 5
+        run: |
+          adb start-server
+          nohup "$ANDROID_HOME/emulator/emulator" -avd flight -no-window -no-audio -gpu swiftshader -no-boot-anim -no-snapshot -memory 2048 -cores 2 > emulator.log 2>&1 < /dev/null &
+          pid=$!
+          for n in {1..75}; do
+            if ! kill -0 "$pid" 2>/dev/null; then tail -80 emulator.log; exit 1; fi
+            if timeout 4s adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then exit 0; fi
             sleep 2
           done
+          echo 'Emulator did not boot'
+          exit 1
+      - name: Install and test the signed APK
+        timeout-minutes: 3
+        run: |
           adb shell input keyevent 82
-          adb install ArrowEscape-2.0.0-test.apk
+          adb install -r ArrowEscape-2.0.0-test.apk
           adb logcat -c
           adb shell am start -W -n com.arrowescape/.MainActivity
           python3 tools/androidSmoke.py
@@ -110,10 +141,10 @@ jobs:
         if: always()
         run: |
           mkdir -p checks
-          adb logcat -d -s ReactNativeJS AndroidRuntime > checks/launch.log || true
+          timeout 10s adb logcat -d -s ReactNativeJS AndroidRuntime > checks/launch.log || true
           tail -80 emulator.log || true
           tail -50 checks/launch.log
-          adb emu kill || true
+          timeout 8s adb emu kill || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
