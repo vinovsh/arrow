@@ -32,7 +32,13 @@ def bounds(node):
 
 
 def find(root, query):
-    for item in root.iter('node'):
+    # Prefer an exact match. "Restart" must target the button below the
+    # "Restart this level?" heading. Board descriptions also support prefixes.
+    nodes = list(root.iter('node'))
+    for item in nodes:
+        if query in (item.get('content-desc'), item.get('text')):
+            return item
+    for item in nodes:
         if any(query in item.get(k, '') for k in ['content-desc', 'text']):
             return item
     raise AssertionError('Missing ' + query)
