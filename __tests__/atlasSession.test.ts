@@ -1,0 +1,139 @@
+import {DeviceEventEmitter} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {Session} from '../src/atlas/Session';
+import {Ads} from '../src/ads/AdService';
+import {obstacle} from '../src/atlas/engine';
+
+jest.mock('../src/audio/AudioService', () => ({
+  Audio: {
+    play: jest.fn(), playArrowMove: jest.fn(), playBlocked: jest.fn(),
+    stopMusic: jest.fn(), preload: jest.fn().mockResolvedValue(undefined), startMusic: jest.fn(),
+  },
+}));
+jest.mock('../src/ads/AdService', () => ({
+  Ads: {enabled: true, showRewarded: jest.fn()},
+}));
+
+let game: Session;
+let dispose: () => void;
+const reward = Ads.showRewarded as jest.Mock;
+
+beforeEach(async () => {
+  jest.useFakeTimers();
+  reward.mockReset();
+  await AsyncStorage.clear();
+  game = new Session();
+  dispose = game.connect();
+  await game.enter(6);
+});
+afterEach(() => {
+  dispose();
+  jest.clearAllTimers();
+  jest.useRealTimers();
+});
+
+function tap(id: number, action = 'tap', session = game.serial) {
+  const [x, y] = game.board.paths[id].points[0];
+  DeviceEventEmitter.emit('ArrowSurfaceInput', {action, session, x, y, radius: .73});
+}
+
+function lose() {
+  for (let i = 0; i < 3; i++) {
+    tap(1);
+    jest.advanceTimersByTime(650);
+  }
+  expect(game.panel).toBe('failed');
+}
+
+it('inspects paths for free, ignores a second bump and rejects stale board events', async () => {
+  tap(1, 'hold');
+  expect(game.inspect).toBe(1);
+  expect(game.run.hearts).toBe(3);
+  game.measure();
+  tap(1);
+  expect(game.run.hearts).toBe(3);
+  tap(1);
+  tap(1);
+  expect(game.run.hearts).toBe(2);
+  const serial = game.serial;
+  await game.enter(6, true);
+  tap(1, 'tap', serial);
+  expect(game.run.hearts).toBe(3);
+});
+
+it('continues exactly once after an earned heart and always offers a free replay', async () => {
+  tap(18);
+  lose();
+  reward.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  await game.reward();
+  expect(game.panel).toBe('failed');
+  expect(game.run.hearts).toBe(0);
+  await game.reward();
+  expect(game.panel).toBe('play');
+  expect(game.run.hearts).toBe(1);
+  expect(game.run.gone).toEqual([18]);
+  tap(1);
+  jest.advanceTimersByTime(650);
+  await game.reward();
+  expect(reward).toHaveBeenCalledTimes(2);
+  await game.enter(6, true);
+  expect(game.run.hearts).toBe(3);
+  expect(game.run.gone).toEqual([]);
+});
+
+it('prompts before a rewarded hint and keeps play available when a video fails', async () => {
+  for (let i = 0; i < 2; i++) {
+    game.reveal();
+    tap(game.run.focus);
+  }
+  game.reveal();
+  expect(game.panel).toBe('hint');
+  expect(reward).not.toHaveBeenCalled();
+  reward.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(true);
+  await game.reward();
+  expect(game.run.hintsUsed).toBe(2);
+  expect(game.busy).toBe(false);
+  game.close();
+  expect(game.playable).toBe(true);
+  game.reveal();
+  await game.reward();
+  expect(game.run.hintsUsed).toBe(3);
+  expect(game.run.focus).toBeGreaterThanOrEqual(0);
+  expect(reward).toHaveBeenCalledWith('extra-hint');
+});
+
+it('keeps separate attempts across sessions and clears only the restarted one', async () => {
+  tap(0);
+  game.reveal();
+  const previous = game.run;
+  await game.enter(4000);
+  tap(0);
+  const second = new Session();
+  await second.enter(6);
+  expect(second.run).toEqual(previous);
+  await second.enter(6, true);
+  await second.enter(4000);
+  expect(second.left).toBe(119);
+  await second.enter(6);
+  expect(second.left).toBe(40);
+});
+
+it('accepts back-to-back exits and never grants duplicate score for a replay', async () => {
+  const solve = () => {
+    for (let i = 0; i < game.board.paths.length; i++) {
+      const gone = new Set(game.run.gone);
+      const exit = game.board.paths.find(p => !gone.has(p.id) && !obstacle(p, gone))!;
+      tap(exit.id);
+    }
+    expect(game.left).toBe(0);
+    jest.advanceTimersByTime(600);
+    expect(game.panel).toBe('won');
+  };
+  solve();
+  const best = game.score;
+  expect(best).toBeGreaterThan(0);
+  await game.enter(6, true);
+  solve();
+  expect(game.score).toBe(best);
+  expect(game.records.size).toBe(1);
+});

@@ -17,7 +17,7 @@ const options: [Option, string][] = [
   ['nightBoard', 'Midnight board'],
 ];
 
-export function Panel({game}: {game: Session}) {
+export function Panel({game}: {game: Session}): React.JSX.Element {
   const retry = () => { void game.enter(game.id, true); };
   const ad = game.busy ? 'Loading…' : 'Watch ad for ' + (game.panel === 'failed' ? '1 heart' : '1 hint');
   const reward = <Action title={ad} disabled={game.busy} onPress={() => { void game.reward(); }} quiet />;
@@ -95,7 +95,7 @@ const beams = Array.from({length: 20}, (_, i) => (
     transform={'rotate(' + i * 18 + ' 50 40)'} />
 ));
 
-export function Victory({game}: {game: Session}) {
+export function Victory({game}: {game: Session}): React.JSX.Element {
   const {height, width} = useWindowDimensions();
   const side = Math.min(246, Math.max(124, height * .28), width * .58);
   const next = game.id < TOTAL;

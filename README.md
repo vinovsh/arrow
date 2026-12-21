@@ -1,43 +1,32 @@
-# Arrow Escape · Android 2.0
+# Arrow Escape · Android 3.0
 
-A 2D path puzzle built with React Native CLI and TypeScript. Tap any part of an arrow to send it out in the direction of its head. Its tail follows the bends. Clear the arrows crossing its exit lane first.
+An offline React Native puzzle with 4,000 fixed boards in 124 shapes. Tap anywhere along an arrow to send it out head first. The tail follows the bends. Remove the arrows blocking its exit lane first.
 
-![Twelve campaign layouts drawn by the game geometry code](tools/out/campaign-500-overview.svg)
+## Play
 
-## Player guide
-
-- Levels 1–5 are free practice. From level 6 onward a blocked move costs a heart. A miss, an exact tie between two paths and a pinch do not cost a heart.
-- Each exit frees its lane immediately. A green dot identifies an arrow opened by the last move. Tap it next to extend a chain. Each link adds 10, 20, 30, 40, then 50 points per link. There is no time limit.
-- Every fifth puzzle has one optional gold arrow. Free it within the displayed number of successful moves for 150 points. You can still finish the level if the bonus expires. Chapter finales give the exact minimum number of moves for gold.
-- Three free hints are available per attempt with an eight-second cooldown. A hint points along an open exit. During an active gold challenge it prioritizes a needed blocker. A hint caps the result at two stars.
-- Pinch to zoom, drag to pan and tap Fit to reset the view. Restart clears the current attempt. Continue goes directly to the next puzzle. The standings are available from Home.
-- Settings → Midnight board changes the puzzle surface and the arrow colors. The default white board retains the blue menu theme.
-
-The 500 redesigned boards are packaged locally. No login, network or ad view is required to solve a puzzle.
+- The game opens directly on the current puzzle. You get three hearts from level 1. A blocked move costs one heart. Empty space, exact ties and pinches are free.
+- Hold any arrow or tap the ruler and then an arrow to see its route. A red ring marks the first obstacle. The bulb suggests a clear path twice per attempt. The blue path stays selected until you move.
+- Pinch to zoom, drag to pan and tap Fit to restore the full board. Settings controls sound, music, vibration, animations and the Midnight board. Restart clears only the current attempt.
+- Tap the title, back chevron or grid to see level thumbnails. Search directly by number, choose one of eight sets of 500 or browse groups of 25. Every level is available immediately. Checkmarks indicate cleared boards.
+- Level 1 opens with 17 arrows. Try the heart at 6, castle at 25, robot at 501 and crown at 4,000. Every 25th board has exactly one starting move.
+- The completion panel shows arrows, hearts and hints used. Settings opens the local leaderboard, where points improve only when you beat a previous score. No account is required.
 
 ## Run and test
 
-Use Node 24 for the level tools, JDK 17 and the Android SDK versions in `android/build.gradle`. Install the locked dependencies once.
+Use Node 24, JDK 17 and the SDK versions in `android/build.gradle`. Install locked dependencies with `npm ci`. Start Metro with `npm start`, then run `npm run android` from another terminal. The Android native view requires a rebuild after Kotlin edits.
 
-```sh
-npm ci
-npm start
-```
-
-In a second terminal run `npm run android`. For a full automated check use `npm run verify`.
-
-| Command | Coverage |
+| Command | What it checks |
 | --- | --- |
-| `npm run typecheck` | App, tests and build-time tools |
-| `npm test -- --runInBand` | Engine, input, score, rewards, UI, migration and playback tests |
-| `npm run levels:generate` | Rebuild all 20 JSON packs and the campaign report using deterministic seeds |
-| `npm run levels:validate` | Opening chapter parity, geometry, unique layouts, solvability, 10,000 random solves, hit tests, gold budgets and sampled motion |
-| `npm run levels:curve` | Print the full campaign report |
-| `npm run levels:contactsheet` | Refresh the 12-board review sheet above |
+| `npm run typecheck` | React Native, tests and tools |
+| `npm test -- --runInBand` | Puzzle rules, hit testing, progress, ads and regression tests |
+| `npm run levels:validate` | Preview data checksum, bounds, duplicates, opening choices, dependency depth, hint legality, 80,000 solves and 4,110,142 path taps |
+| `npm run lint -- --quiet` | Lint errors |
+| `npm run verify` | All of the above |
+| `python3 tools/androidSmoke.py` | Signed APK on a freshly installed, unlocked Android emulator with the game open and adb connected |
 
 ## Build a standalone test APK
 
-The application ID is `com.arrowescape`. Version 2.0.0 uses version code 2. The following command builds an installable APK with JavaScript bundled and Google's sample Android rewarded unit.
+The application ID is `com.arrowescape`. Version 3.0.0 uses version code 3. The following command builds an installable APK with JavaScript bundled and Google's sample Android rewarded unit.
 
 ```sh
 cd android
@@ -49,7 +38,7 @@ The output is `android/app/build/outputs/apk/release/app-release.apk`. The test 
 
 On GitHub, checks run on pushes to main. A commit message containing `[apk]` or a manual launch of **Arrow Escape Android** also builds the APK, verifies the signature, manifest, bundle and native libraries, and runs the Android smoke test. The downloadable artifact is **ArrowEscape-Android-test**. A separate **Android-UI-check** artifact contains emulator evidence.
 
-To retest an existing APK after changing the emulator setup, start the commit subject with `[device RUN_ID]`. Replace `RUN_ID` with the numeric ID of the build run, for example `[device 50660694114]`. The device job downloads that run's APK while the checks use the current source. Compare the SHA-256 values in the assembly and device logs to confirm that the binary matches.
+To retest an existing APK after changing the emulator setup, start the commit subject with `[device RUN_ID]`. Replace `RUN_ID` with the numeric ID of the build run, using the ID of the 3.0.0 run. The test script and APK must target the same app version. The device job downloads that run's APK while the checks use the current source. Compare the SHA-256 values in the assembly and device logs to confirm that the binary matches.
 
 ## Rewarded ads
 
@@ -57,8 +46,8 @@ Google Mobile Ads is exposed through the existing Kotlin module and `src/ads/AdS
 
 | Placement | Earned benefit | Free alternative |
 | --- | --- | --- |
-| Zero hearts | Continue the current puzzle with one heart | Restart the level |
-| After the three free hints | Reveal one extra hint, once per attempt | Keep playing |
+| Zero hearts | Continue the current puzzle with one heart, once per attempt | Restart the level |
+| After the two free hints | Reveal one extra hint, once per attempt | Keep playing |
 
 The game grants a reward only after the SDK reports an earned reward and the ad closes. Early dismissal and load failures give no reward. The game never triggers an interstitial during play or between levels. There are no banner ads over the puzzle.
 
@@ -71,15 +60,10 @@ ADMOB_REWARDED_AD_UNIT_ID=ca-app-pub-YOUR_PUBLISHER_ID/YOUR_REWARDED_UNIT_ID
 
 Production requests go through the UMP consent flow. An empty rewarded ID returns an unavailable result. Settings includes ad privacy choices. The development build earns no ad revenue.
 
-## Engineering notes
+## Technical documentation
 
-| Area | Implementation |
-| --- | --- |
-| Tap handling | `BoardViewport.tsx` forwards the finger-release timestamp with the transformed coordinates in one JS call. `HitTester.ts` searches a local row of nearby segments, checks distance and ignores exact ties. |
-| Motion | `src/config/arrowMotion.ts` defines 220–380 ms glides. `arrowGeometry.ts` removes redundant straight points and rounds corners. `EscapingArrow.tsx` advances from the release time on the UI thread and limits its drawing surface to the visible exit. |
-| Rules | `FlightChallenge.ts` indexes all blockers and their dependents at entry. On a successful move, only dependents of the exiting arrow need to be checked for new links. The transitive prerequisite count plus one gives the minimum move count for gold. |
-| Rendering | Static arrows have no idle animation subscriptions. The scene only animates moving pieces. Restart invalidates old completion callbacks and clears scheduled effects. |
-| Saves | Campaign 3 writes to `arrow-escape/flight/v3`. On first load it reads the old `arrow-escape/save/v1` when needed. The original data stays intact. Campaign 2 settings, lifetime points and earned level access carry over. New board scores, times, stars and the opening tutorial start fresh. Prior unlocked levels remain selectable from Levels. |
-| Validation | `tools/validateMotion.ts` replays one complete solve per board. It checks every active arrow head, new links, all 100 optional gold objectives, start geometry and final tail position. The sampled geometry test does not measure frame rate or physical touch latency. |
+- [Native surface, campaign format, save data and test procedure](tools/CAMPAIGN_4000.md)
+- [Build checkpoint and verification evidence](PROGRESS.md)
+- [DM Sans license](android/app/src/main/assets/fonts/DM-Sans-OFL.txt) and [artwork credits](assets/art/LICENSES.md)
 
-[Campaign generation](tools/CAMPAIGN_500.md) · [Build checkpoint](PROGRESS.md) · [Artwork credits](assets/art/LICENSES.md)
+The previous 500-board campaign and its tests remain as historical fixtures. The Android entry point uses `src/atlas`. Commands prefixed with `legacy:` apply only to the earlier campaign.

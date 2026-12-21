@@ -9,7 +9,7 @@ import type {Session} from './Session';
 
 const colors = ['#69b7ff', '#227ff5'];
 
-export function Play({game}: {game: Session}) {
+export function Play({game}: {game: Session}): React.JSX.Element {
   const {width, height} = useWindowDimensions();
   const small = height < 675;
   const night = SaveStore.data.nightBoard;
