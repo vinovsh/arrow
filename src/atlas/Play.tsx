@@ -54,15 +54,17 @@ export function Play({game}: {game: Session}): React.JSX.Element {
             </View>
           </View>
         </View>
-        <Surface style={shared.full} scene={scene(game, night)} accessible
-          accessibilityLabel={'Puzzle board, level ' + game.id + ', ' + game.board.grid[3]}
-          accessibilityHint="Tap a clear arrow, hold to inspect, or pinch to zoom." />
-        <View style={[styles.tools, small && styles.smallTools]}>
+        <View style={styles.stage}>
+          <Surface style={shared.full} scene={scene(game, night)} accessible
+            accessibilityLabel={'Puzzle board, level ' + game.id + ', ' + game.board.grid[3]}
+            accessibilityHint="Tap a clear arrow, hold to inspect, or pinch to zoom." />
           {game.message !== '' && (
             <View pointerEvents="none" style={styles.toast}>
               <Label style={styles.message} accessibilityLiveRegion="polite">{game.message}</Label>
             </View>
           )}
+        </View>
+        <View style={[styles.tools, small && styles.smallTools]}>
           <Tap style={[styles.tool, compact]} onPress={() => game.reveal()}
             accessibilityLabel={'Hint, ' + count + ' left'} disabled={!game.playable}>
             <Icon name="bulb" size={icon} />
@@ -112,6 +114,7 @@ const styles = StyleSheet.create({
   },
   smallTag: {minHeight: 29, paddingHorizontal: 9},
   tagText: {color: '#505e73', fontSize: 15, letterSpacing: -.2},
+  stage: {flex: 1, overflow: 'hidden'},
   tools: {
     alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 40,
     paddingTop: 6, paddingBottom: 19,
@@ -130,7 +133,7 @@ const styles = StyleSheet.create({
   badgeText: {fontSize: 13, color: '#fff'},
   fit: {position: 'absolute', right: 16, backgroundColor: '#f0f5fb'},
   toast: {
-    position: 'absolute', bottom: '108%', paddingVertical: 9, paddingHorizontal: 17,
+    position: 'absolute', bottom: 13, alignSelf: 'center', paddingVertical: 9, paddingHorizontal: 17,
     borderRadius: 24, backgroundColor: '#13284a', maxWidth: '92%', elevation: 6,
   },
   message: {color: '#fff', fontSize: 14, textAlign: 'center'},

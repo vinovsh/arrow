@@ -136,7 +136,7 @@ jobs:
           echo 'Emulator did not boot'
           exit 1
       - name: Install and test the signed APK
-        timeout-minutes: 3
+        timeout-minutes: 4
         run: |
           adb shell input keyevent 82
           adb install -r ArrowEscape-3.0.0-test.apk

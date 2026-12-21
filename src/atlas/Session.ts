@@ -201,6 +201,10 @@ export class Session {
     }
     this.notify('');
     this.ruler = false;
+    if (panel === 'levels' || panel === 'rank') {
+      // These screens unmount the surface and its native viewport.
+      this.zoomed = false;
+    }
     this.panel = panel;
     this.redraw();
   }

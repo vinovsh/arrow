@@ -48,7 +48,7 @@ function Vector({name, size = 24, color = '#167df3'}: {
     case 'bulb':
       return (
         <Svg width={size} height={size} viewBox="0 0 64 64">
-          <Defs><LinearGradient id="metal"><Stop offset="0" stopColor="#6688ac"/><Stop offset=".37" stopColor="#e3f2ff"/><Stop offset="1" stopColor="#647fb3"/></LinearGradient><RadialGradient id="gold" cx="32%" cy="22%" r="82%"><Stop offset="0" stopColor="#fffbab"/><Stop offset=".48" stopColor="#ffdb3c"/><Stop offset=".85" stopColor="#ffb509"/><Stop offset="1" stopColor="#fa9300"/></RadialGradient></Defs>
+          <Defs><LinearGradient id="metal"><Stop offset="0" stopColor="#6688ac"/><Stop offset={0.37} stopColor="#e3f2ff"/><Stop offset="1" stopColor="#647fb3"/></LinearGradient><RadialGradient id="gold" cx="32%" cy="22%" r="82%"><Stop offset="0" stopColor="#fffbab"/><Stop offset={0.48} stopColor="#ffdb3c"/><Stop offset={0.85} stopColor="#ffb509"/><Stop offset="1" stopColor="#fa9300"/></RadialGradient></Defs>
           <G transform="rotate(27 32 32)">
    <Path fill="none" stroke="white" strokeWidth="6.5" strokeLinejoin="round" d="M22.2 41.7C22.2 36 14 34.3 14 22a18 18 0 0 1 36 0c0 12.3-8.2 14-8.2 19.7l-1.5 10.6L35 58h-6l-5.3-5.7Z"/>
    <Rect x="27" y="50" width="10" height="9" rx="4" fill="#4863a3"/>
@@ -64,7 +64,7 @@ function Vector({name, size = 24, color = '#167df3'}: {
     case 'ruler':
       return (
         <Svg width={size} height={size} viewBox="0 0 64 64">
-          <Defs><LinearGradient id="violet"><Stop offset="0" stopColor="#a69bfc"/><Stop offset=".44" stopColor="#8277f6"/><Stop offset="1" stopColor="#6559dc"/></LinearGradient></Defs>
+          <Defs><LinearGradient id="violet"><Stop offset="0" stopColor="#a69bfc"/><Stop offset={0.44} stopColor="#8277f6"/><Stop offset="1" stopColor="#6559dc"/></LinearGradient></Defs>
           <G transform="rotate(32 32 32)">
    <Rect x="18.5" y="3" width="27" height="59" rx="5" fill="#fff"/>
    <Rect x="20.6" y="4.6" width="23" height="55.4" rx="3.4" fill="#5141c3"/>

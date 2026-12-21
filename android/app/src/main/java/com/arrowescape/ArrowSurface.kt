@@ -238,6 +238,8 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
     val ink = if (night) 0xffe7efff.toInt() else 0xff031339.toInt()
     val blue = if (night) 0xff60caff.toInt() else BLUE
     canvas.save()
+    // Keep guides and exiting tails inside the play area even if the parent opts out of clipping.
+    canvas.clipRect(0, 0, width, height)
     canvas.translate(leftEdge, topEdge)
     canvas.scale(scale, scale)
     if (dotCount > 0) {
