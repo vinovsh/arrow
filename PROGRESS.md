@@ -1,5 +1,9 @@
 # Arrow Escape · development checkpoint
 
+## 3.0.0 · Android validation in progress
+
+The active campaign on main is in `src/atlas`. It uses the approved 4,000 layouts. The TypeScript engine audit passed 80,000 solves and 4,110,142 taps. Run `npm run levels:validate` to repeat it. Check the latest Android workflow for the signed package and emulator results before sharing it. The older campaign below is retained as history.
+
 ## 2.0.0 test build
 
 - Source branch is `main`. The game changes are in `b00c5125210ea5093ff31cbb3eabc172ceb7a6b2`. The campaign is in `7d4d54eb14ca96ba86c4cc1dd3f85520f2ddd678`.

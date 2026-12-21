@@ -1,0 +1,171 @@
+import React from 'react';
+import {Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import Svg, {Path} from 'react-native-svg';
+import {Confetti} from '../components/Confetti';
+import {SaveStore} from '../storage/SaveStore';
+import {TOTAL} from './catalog';
+import {Action, IconButton, Label, Miniature, shared, Tap} from './Controls';
+import {Icon} from './Icon';
+import type {Option, Session} from './Session';
+
+const options: [Option, string][] = [
+  ['soundEnabled', 'Sound'],
+  ['musicEnabled', 'Music'],
+  ['vibrationEnabled', 'Vibration'],
+  ['motion', 'Animations'],
+  ['nightBoard', 'Midnight board'],
+];
+
+export function Panel({game}: {game: Session}) {
+  const retry = () => { void game.enter(game.id, true); };
+  const ad = game.busy ? 'Loading…' : 'Watch ad for ' + (game.panel === 'failed' ? '1 heart' : '1 hint');
+  const reward = <Action title={ad} disabled={game.busy} onPress={() => { void game.reward(); }} quiet />;
+  return (
+    <View style={s.overlay}>
+      <Pressable style={StyleSheet.absoluteFill} accessible={false}
+        onPress={game.panel === 'failed' ? undefined : game.close} />
+      <View style={s.sheet}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.panel}>
+          {game.panel === 'options' && (
+            <>
+              <Label style={s.title}>Settings</Label>
+              <IconButton icon="close" label="Close settings" color="#65758e" style={s.dismiss} onPress={game.close} />
+              {options.map(([key, title]) => {
+                const value = key === 'motion' ? game.motion : SaveStore.data[key];
+                return (
+                  <Tap accessibilityRole="switch" accessibilityLabel={title} key={key}
+                    accessibilityState={{checked: value}} style={s.option} onPress={() => game.toggle(key)}>
+                    <Label>{title}</Label>
+                    <View pointerEvents="none">
+                      <Switch value={value} trackColor={{true: '#167df3', false: '#c7d3e1'}} thumbColor="#fff" />
+                    </View>
+                  </Tap>
+                );
+              })}
+              <View style={s.help}>
+                <Label regular style={s.copy}>Tap anywhere on an arrow to send it out. A blocked tap costs one heart.</Label>
+                <Label regular style={s.copy}>Hold an arrow or use the ruler to check its path for free. The bulb gives two hints.</Label>
+                <Label regular style={s.copy}>Pinch to zoom, then drag to move the board.</Label>
+              </View>
+              <Action title="Resume" onPress={game.close} />
+              <Action title="Restart level" icon="restart" quiet onPress={() => game.open('restart')} />
+              <View style={[shared.row, s.links]}>
+                <Tap style={s.link} onPress={() => game.open('rank')}><Label style={s.smaller}>Leaderboard</Label></Tap>
+                <Tap style={s.link} onPress={() => { void game.privacy(); }}><Label style={s.smaller}>Ad privacy</Label></Tap>
+              </View>
+            </>
+          )}
+          {game.panel === 'restart' && (
+            <>
+              <Label style={s.title}>Restart this level?</Label>
+              <Label regular style={s.sub}>Your hearts and hints will refill. Your moves on this board will be cleared.</Label>
+              <Action title="Restart" onPress={retry} />
+              <Action title="Keep playing" quiet onPress={() => game.open('play')} />
+            </>
+          )}
+          {game.panel === 'failed' && (
+            <>
+              <Icon name="heart" size={62} />
+              <Label style={s.title}>Out of hearts</Label>
+              <Label regular style={s.sub}>You cleared {game.run.gone.length} of {game.board.paths.length} arrows. Hold any arrow to check its route before you tap.</Label>
+              <Action title="Try again" icon="restart" disabled={game.busy} onPress={retry} />
+              {game.canReward && !game.run.revived && reward}
+              <Action title="All levels" quiet disabled={game.busy} onPress={() => game.open('levels')} />
+            </>
+          )}
+          {game.panel === 'hint' && (
+            <>
+              <Icon name="bulb" size={62} />
+              <Label style={s.title}>One more hint?</Label>
+              <Label regular style={s.sub}>You’ve used both free hints. You can still check any path with the ruler.</Label>
+              <Action title="Keep playing" disabled={game.busy} onPress={game.close} />
+              {reward}
+            </>
+          )}
+          {!!game.message && <Label style={s.notice} accessibilityLiveRegion="polite">{game.message}</Label>}
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
+const beams = Array.from({length: 20}, (_, i) => (
+  <Path key={i} d="M50 40 L36 -125 L62 -125 Z" fill="#ffffff" fillOpacity={.055}
+    transform={'rotate(' + i * 18 + ' 50 40)'} />
+));
+
+export function Victory({game}: {game: Session}) {
+  const {height, width} = useWindowDimensions();
+  const side = Math.min(246, Math.max(124, height * .28), width * .58);
+  const next = game.id < TOTAL;
+  const browse = () => game.open('levels');
+  const stats = [
+    ['Arrows', game.board.paths.length], ['Hearts', game.run.hearts + ' / 3'], ['Hints used', game.run.hintsUsed],
+  ];
+  return (
+    <LinearGradient style={s.win} colors={['#1375ee', '#24b6fb', '#0b66e5']}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">{beams}</Svg>
+      </View>
+      <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
+        <Label style={shared.white}>Level {game.id}</Label>
+        <Label maxFontSizeMultiplier={1.12} style={s.congrats}>
+          {game.records.size === TOTAL ? 'All 4,000 cleared!' : 'Level complete!'}
+        </Label>
+        <View style={[s.memory, {width: side, height: side}]}><Miniature id={game.id} /></View>
+        <View style={s.results}>
+          {stats.map(([name, value], index) => (
+            <View key={name} style={[s.stat, index > 0 && s.divider]}>
+              <Label regular style={s.caption}>{name}</Label>
+              <Label style={s.value}>{value}</Label>
+            </View>
+          ))}
+        </View>
+        <Tap style={s.advance} accessibilityLabel={next ? 'Next level' : 'Browse all levels'}
+          onPress={() => next ? void game.enter(game.id + 1) : browse()}>
+          <Label style={s.next}>{next ? 'Next level · ' + (game.id + 1) : 'Browse all levels'}</Label>
+          <Icon name="go" size={21} />
+        </Tap>
+        <Tap style={s.again} onPress={next ? browse : () => { void game.enter(game.id, true); }}>
+          <Label style={shared.white}>{next ? 'All levels' : 'Play again'}</Label>
+        </Tap>
+      </ScrollView>
+      {game.motion && <Confetti count={52} />}
+    </LinearGradient>
+  );
+}
+
+const s = StyleSheet.create({
+  overlay: {...StyleSheet.absoluteFillObject, backgroundColor: '#06173560', padding: 18, alignItems: 'center', justifyContent: 'center'},
+  sheet: {width: '100%', maxWidth: 365, maxHeight: '100%', borderRadius: 27, elevation: 10, shadowColor: '#10335d', backgroundColor: '#fff'},
+  panel: {alignItems: 'center', paddingHorizontal: 22, paddingVertical: 20},
+  dismiss: {position: 'absolute', top: 13, right: 10},
+  title: {fontSize: 24, letterSpacing: -.8, marginBottom: 12, marginTop: 5, textAlign: 'center'},
+  option: {
+    flexDirection: 'row', justifyContent: 'space-between', minHeight: 47,
+    width: '100%', borderBottomWidth: 1, borderColor: '#e9eff7', paddingHorizontal: 2,
+  },
+  sub: {fontSize: 15, color: '#566782', lineHeight: 22, textAlign: 'center', marginBottom: 14},
+  help: {backgroundColor: '#f2f7fd', width: '100%', padding: 14, marginVertical: 12, borderRadius: 16, gap: 8},
+  copy: {color: '#526883', fontSize: 14, lineHeight: 19},
+  links: {width: '100%', borderTopWidth: 1, borderTopColor: '#e9eff7', marginTop: 4},
+  link: {minHeight: 41, paddingHorizontal: 6},
+  smaller: {fontSize: 14, color: '#45638a'},
+  notice: {fontSize: 14, textAlign: 'center', marginTop: 10, color: '#685422'},
+  win: {...StyleSheet.absoluteFillObject},
+  body: {
+    flexGrow: 1, width: '86%', maxWidth: 375, alignSelf: 'center', alignItems: 'center',
+    justifyContent: 'space-evenly', paddingVertical: 24, gap: 11,
+  },
+  congrats: {fontSize: 33, letterSpacing: -1, textAlign: 'center', color: '#fff'},
+  memory: {backgroundColor: 'white', padding: 16, borderRadius: 18, elevation: 7, shadowColor: '#08458d', marginVertical: 9},
+  results: {flexDirection: 'row', borderRadius: 18, backgroundColor: '#ffffff24', width: '100%', paddingVertical: 14},
+  stat: {flex: 1, gap: 5, alignItems: 'center'},
+  divider: {borderLeftWidth: 1, borderLeftColor: '#ffffff44'},
+  caption: {color: 'white', fontSize: 14, textAlign: 'center'},
+  value: {color: 'white', fontSize: 20},
+  advance: {height: 56, borderRadius: 28, backgroundColor: '#fff', width: '100%', flexDirection: 'row', gap: 9, marginTop: 14},
+  next: {color: '#167df3', fontSize: 17},
+  again: {minHeight: 44, paddingHorizontal: 18},
+});

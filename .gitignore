@@ -75,3 +75,6 @@ yarn-error.log
 
 # Reproducible campaign generation checkpoints
 /tools/out/campaign-500/
+
+# Local Android smoke test bytecode
+__pycache__/
