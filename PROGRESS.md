@@ -1,8 +1,27 @@
 # Arrow Escape · development checkpoint
 
-## 3.0.0 · Android validation in progress
+## Android 3.0.0 test build
 
-The active campaign on main is in `src/atlas`. It uses the approved 4,000 layouts. The TypeScript engine audit passed 80,000 solves and 4,110,142 taps. Run `npm run levels:validate` to repeat it. Check the latest Android workflow for the signed package and emulator results before sharing it. The older campaign below is retained as history.
+The app and validated Android test build are from [main revision 7bb87bd0](https://github.com/vinovsh/arrow/commit/7bb87bd0019e51efb1a44e082a3474f4981ebae6). The APK is `ArrowEscape-3.0.0-test.apk` (66,514,268 bytes). Its SHA-256 is `ad53168ab5abac6c707d916ef62e7652a224ebead379feb842dadeacc5d825fa`.
+
+| Check | Result |
+| --- | --- |
+| [Build and signing](https://github.com/vinovsh/arrow/actions/runs/50828018701/job/156867655805) | Version code 3, application ID `com.arrowescape`, packaged for arm64-v8a, armeabi-v7a and x86_64. The signer matches the 2.0.0 test build. |
+| [Automated checks](https://github.com/vinovsh/arrow/actions/runs/50828018701/job/156867655008) | TypeScript and lint passed. All 196 Jest tests passed. The level audit passed 80,000 solves and 4,110,142 path taps. |
+| Campaign | Found all 4,000 encoded board layouts in the packaged Hermes bundle. The campaign contains 124 outlines and 251,560 arrows. |
+| [Signed app on Android 14](https://github.com/vinovsh/arrow/actions/runs/50831056082/job/156878082567) | Verified a collision, free path inspection, hint use, clearing level 1, level 2, search, optional reward prompts, retry, level 4,000, saved progress after process death, Midnight board and restart. |
+
+The first run of the expanded smoke test selected the “Restart this level?” heading by substring. [The corrected test](https://github.com/vinovsh/arrow/commit/124c4975cfdc1f8c5462a0a088881b3946495b44) prefers exact matches. The successful retest used the identical APK checksum above.
+
+### Performance on the emulator
+
+The rapid-clear sample on the Android 14 SwiftShader emulator recorded 37 late frames out of 44, a median of 85 ms and a 95th percentile of 129 ms. All taps in the solve were accepted. The raw frame trace shows substantial waits around rendering and buffer swaps. These measurements cover a short run on a software GPU. Verify responsiveness on physical hardware before making a frame-rate claim.
+
+## Resuming work
+
+The active campaign lives in `src/atlas`. The native renderer is `android/app/src/main/java/com/arrowescape/ArrowSurface.kt`. The [README](README.md) and [campaign notes](tools/CAMPAIGN_4000.md) cover rebuilding, saved progress, ad configuration and test procedures. On a later checkout compare the current branch with the app revision above before reusing its APK. Preserve the 4,000-board order and the separate attempt keys.
+
+The Android-UI-check artifact contains screenshots, UI Automator output, the launch log and rendering statistics for the emulator. Physical touch latency, frame pacing on production phones and actual video ad playback remain device checks. The package uses the development signing key and sample rewarded units. Production signing and publisher configuration remain separate.
 
 ## 2.0.0 test build
 
@@ -12,7 +31,3 @@ The active campaign on main is in `src/atlas`. It uses the approved 4,000 layout
 - 500 boards are complete. The campaign contains 10,812 arrows, 20 chapter finales, and 100 optional gold goals. Validation passed 10,000 random legal solves. All 185 Jest tests passed on the game commit.
 - The sampling audit checked 140,556 frames of path geometry. The board can be played with the default light colors or the optional Midnight board.
 - The test package uses sample rewarded ads and the existing development signing key. Keep private production IDs and release signing credentials out of source control.
-
-## Resuming work
-
-Check the latest main commit against the game revision above before reusing the APK. The [README](README.md) covers rebuilding, validation, save migration and ad configuration. Preserve the original save key. Remaining device checks include measuring touch response and frame pacing on physical phones and verifying both rewarded placements with test ads on a device with Google Play services.
