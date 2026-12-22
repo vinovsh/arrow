@@ -6,7 +6,7 @@ import {avatars, nameLimit, nickname, playerName} from './profile';
 import {blue, Portrait, Primary, Sky, sky, SkyHeader} from './Sky';
 import type {Session} from './Session';
 
-export function ProfileEditor({game}: {game: Session}) {
+export function ProfileEditor({game}: {game: Session}): React.JSX.Element {
   const [avatar, setAvatar] = useState(game.profile.avatar);
   const [name, setName] = useState(game.profile.name);
   const {width, height} = useWindowDimensions();

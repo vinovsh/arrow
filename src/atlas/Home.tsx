@@ -46,7 +46,7 @@ export function Splash({game, finish}: {game: Session; finish: () => void}) {
   );
 }
 
-export function Home({game}: {game: Session}) {
+export function Home({game}: {game: Session}): React.JSX.Element {
   const {width, height} = useWindowDimensions();
   const w = Math.min(510, width);
   const compact = height < 666;

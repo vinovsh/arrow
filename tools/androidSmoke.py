@@ -44,6 +44,10 @@ def find(root, query):
     raise AssertionError('Missing ' + query)
 
 
+def name_input(screen):
+    return next(n for n in screen.iter('node') if n.get('class') == 'android.widget.EditText')
+
+
 def tap(point):
     adb('shell', 'input', 'tap', *point)
 
@@ -126,16 +130,20 @@ assert b'Use photo' not in (out / 'profile.xml').read_bytes()
 press(profile, 'Dragon avatar')
 press(profile, 'Suggest a name')
 suggested = dump('suggestion')
-field = find(suggested, 'Player name')
+field = name_input(suggested)
 assert field.get('text') and field.get('text') != 'SkyDash'
-press(suggested, 'Player name')
+adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
+x1, y1, x2, y2 = bounds(field)
+tap((str((x1+x2)//2), str((y1+y2)//2)))
 time.sleep(.8)
 adb('shell', 'input', 'text', 'Orbit')
-time.sleep(.45)
-adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+time.sleep(.65)
+(out / 'typing.png').write_bytes(adb('exec-out', 'screencap', '-p'))
+if 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method').decode():
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
 time.sleep(.4)
 profile = dump('edited')
-assert find(profile, 'Player name').get('text') == 'Orbit'
+assert name_input(profile).get('text') == 'Orbit'
 press(profile, 'Save Profile')
 home = dump('named')
 find(home, 'Player profile, Orbit, Dragon')
