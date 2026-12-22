@@ -1,4 +1,4 @@
-# Arrow Escape 3.1 · campaign and Android renderer
+# Arrow Escape 3.2 · campaign and Android renderer
 
 ## Data contract
 
@@ -10,17 +10,19 @@ The Android entry point in `src/app/App.tsx` connects `Session` once and subscri
 
 ## Input and movement
 
+See [reactions and presentation](REACTIONS.md) for opening animations, feedback, sound and result timing.
+
 1. `ArrowSurface.kt` converts touch coordinates into grid units. It handles 1–6× zoom around the pinch midpoint, leaves extra padding for edge taps and cancels taps on drag or pinch. Holding for 420 ms sends a route inspection. A session number rejects events from earlier attempts. The magnifier targets a 25 dp grid spacing, subject to the zoom limits. It centers on an inspected arrow or a hint. A hint recenters an already zoomed view at the same scale.
 2. `engine.ts` projects the tap onto nearby segments. Distance tolerance varies between 0.46 and 0.73 grid units with zoom. An exact tie is a miss. The first occupied cell along a head’s ray is the collision distance. Cells outside an outline count as empty until the rectangular board edge.
 3. The session commits the move before storage, sound and animation finish. This makes the next move immediately eligible. A blocked path springs back over 270–435 ms. Repeated taps on the same blocker during that interval do not cost more hearts.
-4. The React Native view manager transfers a single scene string on a state change. The Android view batches the stationary bodies, tips and cleared dots. It reuses those paths when only the viewport or preferences change. It advances each moving tail by arc length around the original bends and extends its head toward the viewport edge. The travel duration is clamped to 235–470 ms. It requests drawing frames only while something moves. Turning off animations skips flights, bounces and confetti.
+4. The React Native view manager transfers a single scene string on a state change. The Android view batches the stationary bodies, tips and cleared dots. It reuses those paths when only the viewport or preferences change. It advances each moving tail by arc length around the original bends and extends its head toward the viewport edge. The travel duration is clamped to 335–650 ms. It requests drawing frames only while something moves. Turning off animations skips flights, bounces and confetti.
 5. Hints rank each legal exit by the number of available moves after its removal and use path length to break ties. The ruler and long press inspect a route without using hints.
 
 The board is an Android native canvas registered by `RewardedAdsPackage`. The React Native controls, custom dialogs and progress logic live in `src/atlas`. Rebuild the Android binary after editing the view manager. The earlier React Native SVG campaign remains available for regression tests under `src/game` and `src/screens`.
 
 ## Progress and rewards
 
-The AsyncStorage prefix is `arrow-escape/atlas/v1/`. The `settings` key holds the last selected ID and animation preference. The `scores` key holds per-board bests. A separate `attempt/dense/<id>` key stores the ordered exits, hearts, hints used, highlighted path, last collision and earned continuation. Reopening a level validates its moves in order. A corrupt attempt falls back to an intact starting board. Restart, failure or completion clears the pending attempt. An earned continuation saves the restored attempt immediately.
+The AsyncStorage prefix is `arrow-escape/atlas/v1/`. The `settings` key holds the last selected ID and preferences for animation, the mascot and celebration sounds. The `scores` key holds per-board bests. A separate `attempt/dense/<id>` key stores the ordered exits, hearts, hints used, highlighted path, last collision earned continuation and optional reaction statistics. Reopening a level validates its moves in order. A corrupt attempt falls back to an intact starting board. Restart, failure or completion clears the pending attempt. An earned continuation saves the restored attempt immediately.
 
 The previous `arrow-escape/flight/v3` and `arrow-escape/save/v1` keys retain their own level history. Sound, music, haptics, Midnight board and historical points are read through the existing SaveStore. Version 3.1 preserves 3.0 checkmarks, scores, preferences and the selected level. The old `attempt/<id>` keys stay untouched. Their move histories cannot safely apply to the new paths. All 4,000 levels remain selectable. The local standings use the previous lifetime score plus the sum of the new campaign bests. A clear awards ten points per arrow, 25 per remaining heart, 50 for using no hints and 100 for keeping all three hearts.
 

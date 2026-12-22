@@ -203,10 +203,15 @@ it('derives feedback from moves, ignores inspection, and persists separate react
 
 it('pauses reaction time in the background and unsubscribes on disposal', async () => {
   const listener = jest.spyOn(AppState, 'addEventListener');
+  // The RN mock has already observed the primary session installed by beforeEach.
+  // Capture only the subscription of the session whose clock is under test.
+  const index = listener.mock.calls.length;
+  const remove = jest.fn();
+  listener.mockReturnValueOnce({remove});
   const extra = new Session();
   const disconnect = extra.connect();
   await extra.enter(1);
-  const change = listener.mock.calls[0][1] as (status: 'background' | 'active') => void;
+  const change = listener.mock.calls[index][1] as (status: 'background' | 'active') => void;
   jest.advanceTimersByTime(1000);
   change('background');
   expect(extra.playable).toBe(false);
@@ -215,5 +220,53 @@ it('pauses reaction time in the background and unsubscribes on disposal', async 
   expect(extra.playable).toBe(true);
   expect(extra.reactions.save().elapsed).toBe(1000);
   disconnect();
+  expect(remove).toHaveBeenCalledTimes(1);
   listener.mockRestore();
+});
+
+it('accepts a rapid streak, preserves it over a level switch and clears it on an actual blocked tap', async () => {
+  for (let count = 0; count < 5; count++) {
+    const gone = new Set(game.run.gone);
+    tap(game.board.paths.find(path => !gone.has(path.id) && !obstacle(path, gone))!.id);
+  }
+  expect(game.reactions.combo).toBe(5);
+  expect(game.reactions.cue?.text).toBe('Amazing Combo!');
+  expect(Audio.playCelebration).toHaveBeenCalledWith('combo_five');
+  await game.enter(4000);
+  expect(game.reactions.combo).toBe(0);
+  await game.enter(6);
+  expect(game.reactions.combo).toBe(5);
+  expect(game.reactions.cue).toBeNull();
+  const gone = new Set(game.run.gone);
+  const blocked = game.board.paths.find(path => !gone.has(path.id) && obstacle(path, gone))!.id;
+  tap(blocked);
+  tap(blocked);
+  expect(game.reactions.combo).toBe(0);
+  expect(game.run.hearts).toBe(2);
+  expect(Audio.playBlocked).toHaveBeenCalledTimes(1);
+  jest.advanceTimersByTime(1200);
+  tap(blocked);
+  expect(game.reactions.cue?.mood).toBe('encouraging');
+  expect(game.run.hearts).toBe(1);
+});
+
+it('bypasses motion while keeping the win accessible and charges no extra moves for hints', async () => {
+  game.toggle('motion');
+  await game.enter(1, true);
+  expect(game.intro).toBe(false);
+  game.reveal();
+  while (game.left > 0) {
+    const gone = new Set(game.run.gone);
+    const exit = game.board.paths.find(path => !gone.has(path.id) && !obstacle(path, gone))!;
+    tap(exit.id);
+    if (game.run.hearts !== 3) throw Error('unexpected collision');
+  }
+  jest.advanceTimersByTime(150);
+  expect(game.panel).toBe('won');
+  expect(game.reactions.result?.moves).toBe(36);
+  expect(game.reactions.result?.stars).toBe(3);
+  await game.enter(2);
+  expect(game.reactions.result).toBeNull();
+  expect(game.reactions.cue).toBeNull();
+  expect(game.left).toBe(41);
 });
