@@ -49,7 +49,7 @@ const rays = Array.from({length: 22}, (_, i) => (
     transform={'rotate(' + (i * 360 / 22) + ' 180 165)'}/>
 ));
 const stars = [[35, 148, .72], [302, 88, .83], [92, 41, .65], [253, 33, .42], [328, 175, .5]];
-const bank = 'M-10 70Q16 22 54 50Q78 25 104 69Q122 55 137 72Q168 61 188 85Q211 62 236 72Q262 32 302 56Q338 7 375 45V135H-10Z';
+const bank = 'M-10 42Q22 34 37 58Q65 49 79 73Q103 58 121 82Q148 72 159 95Q180 82 204 92Q227 62 250 73Q261 45 289 52Q306 28 337 39Q357 27 375 34V135H-10Z';
 
 // The chrome stays outside the native hit area. Nothing here captures gestures.
 export const Sky = React.memo(function Sky({play = false, splash = false, home = false}: {
@@ -57,7 +57,7 @@ export const Sky = React.memo(function Sky({play = false, splash = false, home =
 }) {
   return (
     <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-      <LinearGradient style={s.full} colors={splash ? ['#007ff7', '#17bbff', '#0761ea'] : home ?
+      <LinearGradient style={s.full} colors={play ? ['#fff', '#fff', '#fff', '#fff', '#bcecff'] : splash ? ['#007ff7', '#17bbff', '#0761ea'] : home ?
         ['#bdecff', '#effbff', '#6dceff', '#f7fdff'] : ['#fff', '#f1fbff', '#c5efff']} />
       <View style={[s.sky, play && s.brief, (splash || home) && s.cloudless]}>
         {!splash && !home && <LinearGradient colors={['#0499fa', '#56d2ff', '#e8faff', '#fff']}
@@ -140,7 +140,7 @@ const s = StyleSheet.create({
   brief: {height: 156},
   cloudless: {height: '83%'},
   clouds: {position: 'absolute', bottom: 0, width: '100%', height: '32%'},
-  high: {height: '49%'},
+  high: {height: '43%'},
   low: {height: 180},
   clip: {overflow: 'hidden'},
   title: {flexShrink: 1, alignItems: 'center'},

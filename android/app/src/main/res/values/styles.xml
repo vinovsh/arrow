@@ -4,6 +4,7 @@
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">#058AFA</item>
         <item name="android:windowSplashScreenBackground">#058AFA</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/sky_bird</item>
         <item name="android:statusBarColor">#058AFA</item>
         <item name="android:navigationBarColor">#061550</item>
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>

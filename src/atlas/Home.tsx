@@ -58,8 +58,9 @@ export function Home({game}: {game: Session}): React.JSX.Element {
   useEffect(() => {
     if (!motion) { float.setValue(0); return; }
     const smooth = Easing.inOut(Easing.sin);
-    const bob = Animated.loop(Animated.sequence([1, 0].map(toValue =>
-      Animated.timing(float, {toValue, duration: 1900, easing: smooth, isInteraction: false, useNativeDriver: true}))));
+    // A single lift and settle keeps accessibility services and the GPU idle afterwards.
+    const bob = Animated.sequence([1, 0].map(toValue =>
+      Animated.timing(float, {toValue, duration: 800, easing: smooth, isInteraction: false, useNativeDriver: true})));
     bob.start();
     return () => bob.stop();
   }, [motion, float]);

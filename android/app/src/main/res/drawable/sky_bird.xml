@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ masks the outer third of the launch icon. Keep the bird in the center. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp" android:height="288dp"
+    android:viewportWidth="288" android:viewportHeight="288">
+    <group android:pivotX="144" android:pivotY="144" android:rotation="-10">
+        <path android:fillColor="#13D8FF" android:strokeColor="#07164D" android:strokeWidth="4"
+            android:strokeLineJoin="round"
+            android:pathData="M99,149Q63,108 59,124Q56,134 72,151Q50,141 59,161Q39,165 69,184Q82,192 108,189M190,149Q225,107 229,124Q232,134 216,151Q238,141 229,161Q249,165 219,184Q206,192 180,189" />
+        <path android:fillColor="#009BFF" android:pathData="M59,163Q80,176 98,152L106,187Q76,190 59,163M229,163Q208,176 190,152L182,187Q212,190 229,163"/>
+        <path android:fillColor="#12D8FF" android:strokeColor="#07164D" android:strokeWidth="4"
+            android:pathData="M82,151C82,71 206,71 206,151C206,236 82,236 82,151Z"/>
+        <path android:fillColor="#0877FF" android:pathData="M84,150C90,207 198,207 204,150C204,233 84,233 84,150Z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M144,135C123,109 91,128 94,157Q95,184 144,199Q193,184 194,157C197,128 165,109 144,135ZM102,122Q106,109 119,109Q117,118 102,122"/>
+        <path android:fillColor="#FFAA85" android:pathData="M99,159a8,5 0,1 0,16 0a8,5 0,1 0,-16 0M173,159a8,5 0,1 0,16 0a8,5 0,1 0,-16 0"/>
+        <path android:strokeColor="#07164D" android:strokeLineCap="round" android:strokeWidth="5.5"
+            android:pathData="M111,151Q120,135 130,151M158,151Q168,135 177,151"/>
+        <path android:fillColor="#FF8123" android:strokeColor="#AF4500" android:strokeWidth="2"
+            android:pathData="M135,158Q144,143 153,158Q144,183 135,158Z"/>
+        <path android:fillColor="#FFCF0A" android:pathData="M135,158Q144,144 153,158Q144,155 135,158Z"/>
+        <path android:fillColor="#FFB000" android:strokeColor="#07164D" android:strokeWidth="3.5"
+            android:pathData="M127,209Q111,188 106,205Q99,224 127,209ZM161,209Q177,188 182,205Q189,224 161,209Z"/>
+        <path android:fillColor="#FFB600" android:strokeColor="#07164D" android:strokeWidth="4"
+            android:strokeLineJoin="round"
+            android:pathData="M139,102Q135,89 122,82Q134,79 143,85L156,74L146,65L184,64L176,99L169,87Q153,91 139,102Z"/>
+        <path android:fillColor="#FFF046" android:pathData="M141,95L160,74L154,67L180,66L168,80Z"/>
+    </group>
+</vector>
