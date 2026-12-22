@@ -1,5 +1,16 @@
 # Arrow Escape · development checkpoint
 
+## Android 3.2.0 test build
+
+[Revision fd5be557](https://github.com/vinovsh/arrow/commit/fd5be5573117f888a653640f765208e7efd1c643) and the [successful build, checks and Android 14 run](https://github.com/vinovsh/arrow/actions/runs/51027354256) produced `ArrowEscape-3.2.0-test.apk` (67,349,916 bytes, SHA-256 `e5cf4ac9dbae9268d1a97a329e6b64a46587d2e0ae57519561e6643df31b957c`). Version code 5 uses the 3.1 test signing certificate, sample ads and the same three ABIs. Keep the existing install for in-place updates.
+
+- Verified all 4,000 approved board strings in the Hermes bundle and matched all 13 new audio files to the packaged recordings. No board data, movement rules, point formula or gameplay dependency changed.
+- TypeScript, lint, 219 tests in 23 suites, 80,000 randomized solves and 6,413,309 hit checks passed. A separate full-campaign simulation verified 24,000 milestone crossings, rejected 463,123 duplicate submissions and checked 1,334 collisions.
+- [Emulator tests](https://github.com/vinovsh/arrow/actions/runs/51027354256/job/157552031265) covered the drawing entrance, collisions, ruler, hint, streaks, completion, time, moves, stars, settings, both ad prompts, retry, zoom, foreground, process restart, Midnight mode and restarting an attempt. At 720 × 1440 the restored crown accepted all 24 additional rapid exits, reaching a streak of 25 with 215 arrows and all three hearts left.
+- The two-core 2 GB SwiftShader emulator recorded 165 late frames out of 171 on the first rapid solve (113 ms median) and 62 out of 76 on the compact crown (85 ms median). The earlier run before caching reported 109 ms on the first solve. These samples do not establish a speedup. Confirm frame pacing, sound balance, haptic strength and live ad playback on physical hardware before a store release.
+
+See [event rules and changed files](tools/REACTIONS.md) and [campaign notes](tools/CAMPAIGN_4000.md). The application code is at the build revision above. Later documentation commits do not need a new APK.
+
 ## Android 3.1.0 test build
 
 [Revision e6c4b966](https://github.com/vinovsh/arrow/commit/e6c4b9664dafd5259a2d87fa90f417979b23b8e7) includes the 4,000 approved “More arrows” layouts. The [Android build and checks](https://github.com/vinovsh/arrow/actions/runs/50992064709) passed after retrying a rate-limited Maven dependency download. `ArrowEscape-3.1.0-test.apk` is 67,320,056 bytes. Its SHA-256 is `60e5c7bf8101d324b2f56f501fdebda6f4ea4404ef68931b54870ab3eb34b11a`.
