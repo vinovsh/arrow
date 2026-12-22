@@ -17,8 +17,9 @@ def adb(*args):
 
 def dump(name):
     time.sleep(.35)
-    (out / (name + '.png')).write_bytes(adb('exec-out', 'screencap', '-p'))
+    adb('shell', 'rm', '-f', '/sdcard/atlas.xml')
     adb('shell', 'uiautomator', 'dump', '/sdcard/atlas.xml')
+    (out / (name + '.png')).write_bytes(adb('exec-out', 'screencap', '-p'))
     data = adb('exec-out', 'cat', '/sdcard/atlas.xml')
     (out / (name + '.xml')).write_bytes(data)
     root = ElementTree.fromstring(data)
@@ -132,6 +133,7 @@ for animal in ('Bird', 'Fox', 'Panda', 'Bunny', 'Lion', 'Dragon', 'Cat', 'Owl'):
     find(profile, animal + ' avatar')
 assert b'Use photo' not in (out / 'profile.xml').read_bytes()
 press(profile, 'Dragon avatar')
+time.sleep(.7)
 press(profile, 'Suggest a name')
 suggested = dump('suggestion')
 field = name_input(suggested)

@@ -126,7 +126,7 @@ jobs:
         timeout-minutes: 5
         run: |
           adb start-server
-          nohup "$ANDROID_HOME/emulator/emulator" -avd flight -no-window -no-audio -gpu swiftshader -no-boot-anim -no-snapshot -memory 2048 -cores 2 > emulator.log 2>&1 < /dev/null &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd flight -no-window -no-audio -gpu lavapipe -no-boot-anim -no-snapshot -memory 2048 -cores 2 > emulator.log 2>&1 < /dev/null &
           pid=$!
           for n in {1..75}; do
             if ! kill -0 "$pid" 2>/dev/null; then tail -80 emulator.log; exit 1; fi
@@ -139,6 +139,9 @@ jobs:
         timeout-minutes: 6
         run: |
           adb shell input keyevent 82
+          adb shell wm size 864x1872
+          adb shell wm density 352
+          sleep 2
           adb install -r ArrowEscape-3.3.0-test.apk
           adb logcat -c
           mkdir -p checks
@@ -156,7 +159,7 @@ jobs:
           adb devices -l
           free -h
           tail -25 checks/device.log || true
-          tail -20 emulator.log || true
+          grep -E 'ERROR|FATAL|WARNING|GPU|Renderer|Segmentation' emulator.log | tail -20 || true
           tail -50 checks/launch.log
           timeout 8s adb emu kill || true
       - uses: actions/upload-artifact@v4
