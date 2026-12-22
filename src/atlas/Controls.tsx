@@ -19,7 +19,8 @@ export function scene(game: Session, night: boolean) {
   const distance = focus < 0 ? 0 : obstacle(game.board.paths[focus], new Set(gone));
   return JSON.stringify({
     w, h, code, night, gone, bad, focus, distance, session: game.serial,
-    bump: game.bump, stop: game.stop, fit: game.fit, motion: game.motion,
+    bump: game.bump, stop: game.stop, motion: game.motion,
+    viewport: game.viewport, zoomed: game.zoomed,
   });
 }
 

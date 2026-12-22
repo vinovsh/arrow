@@ -1,15 +1,17 @@
-# Arrow Escape · Android 3.0
+# Arrow Escape · Android 3.1
 
-An offline React Native puzzle with 4,000 fixed boards in 124 shapes. Tap anywhere along an arrow to send it out head first. The tail follows the bends. Remove the arrows blocking its exit lane first.
+An offline React Native puzzle with 4,000 fixed boards in 124 shapes, with 463,123 arrows. Tap anywhere along an arrow to send it out head first. The tail follows the bends. Remove the arrows blocking its exit lane first.
 
 ## Play
 
 - The game opens directly on the current puzzle. You get three hearts from level 1. A blocked move costs one heart. Empty space, exact ties and pinches are free.
 - Hold any arrow or tap the ruler and then an arrow to see its route. A red ring marks the first obstacle. The bulb suggests a clear path twice per attempt. The blue path stays selected until you move.
-- Pinch to zoom, drag to pan and tap Fit to restore the full board. Settings controls sound, music, vibration, animations and the Midnight board. Restart clears only the current attempt.
+- Tap the magnifier or pinch to zoom, drag to pan and tap Fit to restore the full board. Settings controls sound, music, vibration, animations and the Midnight board. Restart clears only the current attempt.
 - Tap the title, back chevron or grid to see level thumbnails. Search directly by number, choose one of eight sets of 500 or browse groups of 25. Every level is available immediately. Checkmarks indicate cleared boards.
-- Level 1 opens with 17 arrows. Try the heart at 6, castle at 25, robot at 501 and crown at 4,000. Every 25th board has exactly one starting move.
+- Level 1 opens with 36 arrows. Try the heart at 6 (72), castle at 25 (102), robot at 501 (89) and crown at 4,000 (240). Every board starts with one or two possible moves. Every 25th board has exactly one.
 - The completion panel shows arrows, hearts and hints used. Settings opens the local leaderboard, where points improve only when you beat a previous score. No account is required.
+
+Upgrading from 3.0 retains the selected level, settings, completed levels and best scores. Unfinished levels start fresh because the new paths use different arrow IDs.
 
 ## Run and test
 
@@ -19,14 +21,14 @@ Use Node 24, JDK 17 and the SDK versions in `android/build.gradle`. Install lock
 | --- | --- |
 | `npm run typecheck` | React Native, tests and tools |
 | `npm test -- --runInBand` | Puzzle rules, hit testing, progress, ads and regression tests |
-| `npm run levels:validate` | Preview data checksum, bounds, duplicates, opening choices, dependency depth, hint legality, 80,000 solves and 4,110,142 path taps |
+| `npm run levels:validate` | Preview data checksum, bounds, duplicates, opening choices, dependency depth, hint legality, 80,000 solves and 6,413,309 path taps |
 | `npm run lint -- --quiet` | Lint errors |
 | `npm run verify` | All of the above |
 | `python3 tools/androidSmoke.py` | Signed APK on a freshly installed, unlocked Android emulator with the game open and adb connected |
 
 ## Build a standalone test APK
 
-The application ID is `com.arrowescape`. Version 3.0.0 uses version code 3. The following command builds an installable APK with JavaScript bundled and Google's sample Android rewarded unit.
+The application ID is `com.arrowescape`. Version 3.1.0 uses version code 4. The following command builds an installable APK with JavaScript bundled and Google's sample Android rewarded unit.
 
 ```sh
 cd android
@@ -38,7 +40,7 @@ The output is `android/app/build/outputs/apk/release/app-release.apk`. The test 
 
 On GitHub, checks run on pushes to main. A commit message containing `[apk]` or a manual launch of **Arrow Escape Android** also builds the APK, verifies the signature, manifest, bundle and native libraries, and runs the Android smoke test. The downloadable artifact is **ArrowEscape-Android-test**. A separate **Android-UI-check** artifact contains emulator evidence.
 
-To retest an existing APK after changing the emulator setup, start the commit subject with `[device RUN_ID]`. Replace `RUN_ID` with the numeric ID of the 3.0.0 build run. The test script and APK must target the same app version. The device job downloads that run's APK while the checks use the current source. Compare the SHA-256 values in the assembly and device logs to confirm that the binary matches.
+To retest an existing APK after changing the emulator setup, start the commit subject with `[device RUN_ID]`. Replace `RUN_ID` with the numeric ID of the 3.1.0 build run. The test script and APK must target the same app version. The device job downloads that run's APK while the checks use the current source. Compare the SHA-256 values in the assembly and device logs to confirm that the binary matches.
 
 ## Rewarded ads
 

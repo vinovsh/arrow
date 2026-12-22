@@ -73,8 +73,8 @@ private class Rope(token: String) {
       }
     }
     body.lineTo(hx - .025f * dx, hy - .025f * dy)
-    val w = if (mini) .282f else .25f
-    val l = if (mini) .277f else .253f
+    val w = if (mini) .30f else .25f
+    val l = if (mini) .292f else .253f
     tip.moveTo(hx + dx * (l + .013f), hy + dy * (l + .013f))
     tip.lineTo(hx - dx * l - dy * w, hy - dy * l + dx * w)
     tip.lineTo(hx - dx * l + dy * w, hy - dy * l - dx * w)
@@ -107,7 +107,7 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
   private var selected = -1
   private var distance = 0
   private var bump = 0
-  private var lastFit = 0
+  private var lastViewport = 0
   private var bounce: Flight? = null
   private val flights = mutableListOf<Flight>()
   private var scale = 1f
@@ -120,7 +120,7 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
   fun applyScene(data: JSONObject) {
     val next = data.getInt("session")
     val changed = next != session
-    val fit = data.optInt("fit")
+    val viewport = data.optInt("viewport")
     val serial = data.optInt("bump")
     val motion = data.optBoolean("motion")
     val now = SystemClock.uptimeMillis()
@@ -136,23 +136,38 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
       flights.clear()
       bounce = null
     }
-    if (changed || fit != lastFit) {
-      zoom = 1f
+    if (changed || viewport != lastViewport) {
+      val magnify = !changed && data.optBoolean("zoomed")
+      val unit = scale / zoom
+      zoom = when {
+        !magnify -> 1f
+        zoom > 1.001f -> zoom
+        else -> (25f * density / unit).coerceIn(1.65f, 6f)
+      }
       offsetX = 0f
       offsetY = 0f
+      if (magnify) {
+        pieces.getOrNull(data.optInt("focus", -1))?.let { p ->
+          offsetX = ((columns - 1) / 2f - p.x) * unit * zoom
+          offsetY = ((rows - 1) / 2f - p.y) * unit * zoom
+        }
+      }
       updateTransform()
     }
-    lastFit = fit
+    lastViewport = viewport
     if (!motion) {
       flights.clear()
       bounce = null
     }
     night = data.optBoolean("night")
+    var redrawPaths = changed
     val gone = data.optJSONArray("gone")
     if (gone != null) {
       for (i in 0 until gone.length()) {
         val index = gone.getInt(i)
-        if (!removed[index] && !changed && motion) {
+        if (removed[index]) continue
+        redrawPaths = true
+        if (!changed && motion) {
           val p = pieces[index]
           val edge = when {
             p.dx > 0 -> (width - leftEdge) / scale - p.x
@@ -167,6 +182,7 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
       }
     }
     val previous = blocked
+    val previousFocus = selected
     blocked = data.optInt("bad", -1)
     selected = data.optInt("focus", -1)
     distance = data.optInt("distance")
@@ -176,7 +192,12 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
       bounce = Flight(pieces[blocked], now, max(.25f, k - .54f), (250f + k * 13f).coerceIn(270f, 435f))
     }
     bump = serial
-    // Batching keeps the static part of a 120-arrow board to three draw calls.
+    // Zoom and preference changes reuse the existing stationary paths.
+    if (redrawPaths || previous != blocked || previousFocus != selected) rebuildPaths()
+    invalidate()
+  }
+
+  private fun rebuildPaths() {
     bodies.rewind()
     heads.rewind()
     dotCount = 0
@@ -191,7 +212,6 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
         p.trace(bodies, heads, 0f, small)
       }
     }
-    invalidate()
   }
 
   override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -201,12 +221,14 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
 
   private fun updateTransform() {
     if (columns <= 0 || width <= 0 || height <= 0) return
-    val fraction = when { columns >= 21 -> .912f; columns >= 14 -> .872f; else -> .78f }
+    val fraction = when { columns >= 21 -> .952f; columns >= 14 -> .912f; else -> .8f }
     val unit = if (small) min(width / (columns + .6f), height / (rows + .6f))
-      else minOf(width * fraction / columns, height * .9f / rows, 35f * density)
+      else minOf(width * fraction / columns, height * .945f / rows, 35f * density)
     scale = unit * zoom
-    val mx = max(0f, (columns * scale - width) / 2)
-    val my = max(0f, (rows * scale - height) / 2)
+    // Let the outermost heads move far enough inside the screen for touch.
+    val margin = if (zoom > 1.001f) density else 0f
+    val mx = max(0f, (columns * scale - width) / 2 + 17f * margin)
+    val my = max(0f, (rows * scale - height) / 2 + 18f * margin)
     offsetX = offsetX.coerceIn(-mx, mx)
     offsetY = offsetY.coerceIn(-my, my)
     leftEdge = (width - scale * (columns - 1)) / 2 + offsetX
@@ -234,7 +256,7 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
     super.onDraw(canvas)
     if (pieces.isEmpty()) return
     val now = SystemClock.uptimeMillis()
-    val weight = if (small) .227f else (1.76f * density / scale).coerceIn(.187f, .207f)
+    val weight = if (small) .227f else (1.69f * density / scale).coerceIn(.187f, .207f)
     val ink = if (night) 0xffe7efff.toInt() else 0xff031339.toInt()
     val blue = if (night) 0xff60caff.toInt() else BLUE
     canvas.save()
@@ -354,7 +376,7 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
         if (multiple && e.pointerCount == 2) {
           val d = hypot(e.x - e.getX(1), e.y - e.getY(1))
           val wasZoomed = zoom > 1.001f
-          zoom = (startZoom * d / span).coerceIn(1f, 4.5f)
+          zoom = (startZoom * d / span).coerceIn(1f, 6f)
           offsetX = (e.x + e.getX(1) - width) / 2 - (downX - width / 2f - startX) * zoom / startZoom
           offsetY = (e.y + e.getY(1) - height) / 2 - (downY - height / 2f - startY) * zoom / startZoom
           updateTransform()

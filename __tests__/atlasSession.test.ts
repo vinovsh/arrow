@@ -39,7 +39,7 @@ function tap(id: number, action = 'tap', session = game.serial) {
 
 function lose() {
   for (let i = 0; i < 3; i++) {
-    tap(1);
+    tap(2);
     jest.advanceTimersByTime(650);
   }
   expect(game.panel).toBe('failed');
@@ -62,7 +62,7 @@ it('inspects paths for free, ignores a second bump and rejects stale board event
 });
 
 it('continues exactly once after an earned heart and always offers a free replay', async () => {
-  tap(18);
+  tap(0);
   lose();
   reward.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
   await game.reward();
@@ -71,8 +71,8 @@ it('continues exactly once after an earned heart and always offers a free replay
   await game.reward();
   expect(game.panel).toBe('play');
   expect(game.run.hearts).toBe(1);
-  expect(game.run.gone).toEqual([18]);
-  tap(1);
+  expect(game.run.gone).toEqual([0]);
+  tap(2);
   jest.advanceTimersByTime(650);
   await game.reward();
   expect(reward).toHaveBeenCalledTimes(2);
@@ -113,9 +113,9 @@ it('keeps separate attempts across sessions and clears only the restarted one', 
   expect(second.run).toEqual(previous);
   await second.enter(6, true);
   await second.enter(4000);
-  expect(second.left).toBe(119);
+  expect(second.left).toBe(239);
   await second.enter(6);
-  expect(second.left).toBe(40);
+  expect(second.left).toBe(72);
 });
 
 it('accepts back-to-back exits and never grants duplicate score for a replay', async () => {
@@ -136,4 +136,35 @@ it('accepts back-to-back exits and never grants duplicate score for a replay', a
   solve();
   expect(game.score).toBe(best);
   expect(game.records.size).toBe(1);
+});
+
+it('preserves scores and settings but skips 3.0 arrow IDs on upgrade', async () => {
+  const root = 'arrow-escape/atlas/v1/';
+  await AsyncStorage.setItem(root + 'settings', JSON.stringify({last: 4000, motion: false}));
+  await AsyncStorage.setItem(root + 'scores', JSON.stringify({6: 550}));
+  await AsyncStorage.setItem(root + 'attempt/4000', JSON.stringify({
+    gone: [0], hintsUsed: 1, hearts: 1, revived: true,
+  }));
+  await game.load();
+  expect(game.id).toBe(4000);
+  expect(game.motion).toBe(false);
+  expect(game.records.get(6)).toBe(550);
+  expect(game.left).toBe(240);
+  expect(game.run.hearts).toBe(3);
+  expect(game.run.hintsUsed).toBe(0);
+});
+
+it('keeps a hint magnified and restores full view on back without losing a move', async () => {
+  await game.enter(4000);
+  game.setZoom(true);
+  const view = game.viewport;
+  game.reveal();
+  expect(game.viewport).toBeGreaterThan(view);
+  expect(game.zoomed).toBe(true);
+  expect(game.run.focus).toBe(0);
+  expect(game.close()).toBe(true);
+  expect(game.zoomed).toBe(false);
+  tap(game.run.focus);
+  expect(game.left).toBe(239);
+  expect(game.run.hearts).toBe(3);
 });

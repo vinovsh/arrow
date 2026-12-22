@@ -10,7 +10,8 @@ import type {Attempt, Board} from './engine';
 
 const ROOT = 'arrow-escape/atlas/v1/';
 const valid = (id: number) => Number.isInteger(id) && id >= 1 && id <= TOTAL;
-const start = (id: number) => ROOT + 'attempt/' + id;
+// Keep scores and preferences on upgrade. Older path IDs refer to different arrows.
+const start = (id: number) => ROOT + 'attempt/dense/' + id;
 type Panel = 'play' | 'levels' | 'options' | 'restart' | 'won' | 'failed' | 'hint' | 'rank';
 export type Option = 'musicEnabled' | 'soundEnabled' | 'vibrationEnabled' | 'nightBoard' | 'motion';
 
@@ -45,7 +46,7 @@ export class Session {
   motion = true;
   ruler = false;
   inspect = -1;
-  fit = 0;
+  viewport = 0;
   zoomed = false;
   bump = 0;
   stop = 0;
@@ -218,7 +219,7 @@ export class Session {
           this.ruler = false;
           this.inspect = -1;
           this.notify('');
-          this.resetZoom();
+          this.setZoom(false);
           return true;
         }
         return false;
@@ -249,9 +250,9 @@ export class Session {
     }
     this.redraw();
   }
-  resetZoom() {
-    this.fit++;
-    this.zoomed = false;
+  setZoom(zoomed: boolean) {
+    this.viewport++;
+    this.zoomed = zoomed;
     this.redraw();
   }
   measure() {
@@ -339,7 +340,8 @@ export class Session {
     this.ruler = false;
     this.inspect = -1;
     this.notify('Tap the blue arrow');
-    this.resetZoom();
+    // A hint at high magnification should bring the arrow into view at that scale.
+    this.setZoom(this.zoomed);
     this.saveRun();
     Audio.play('hint');
   }

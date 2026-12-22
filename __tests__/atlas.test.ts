@@ -6,11 +6,11 @@ const first = decode(layout(1));
 describe('4,000-level campaign', () => {
   it('keeps the reviewed order across bundle boundaries', () => {
     expect(TOTAL).toBe(4000);
-    expect(first.paths).toHaveLength(17);
-    expect(decode(layout(6)).paths).toHaveLength(40);
+    expect(first.paths).toHaveLength(36);
+    expect(decode(layout(6)).paths).toHaveLength(72);
     expect(layout(501)[3].toLowerCase()).toContain('robot');
-    expect(layout(4000).slice(0, 4)).toEqual([36, 34, 3, 'Crown']);
-    expect(decode(layout(4000)).paths).toHaveLength(120);
+    expect(layout(4000).slice(0, 4)).toEqual([46, 46, 3, 'Crown']);
+    expect(decode(layout(4000)).paths).toHaveLength(240);
     expect(() => layout(0)).toThrow();
     expect(() => layout(4001)).toThrow();
   });

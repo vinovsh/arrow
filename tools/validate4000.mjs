@@ -8,7 +8,7 @@ globalThis.require = createRequire(new URL('../src/atlas/catalog.ts', import.met
 const all = Array.from({length: TOTAL}, (_, n) => layout(n + 1));
 assert.equal(TOTAL, 4000);
 assert.equal(createHash('sha256').update(JSON.stringify(all)).digest('hex'),
-  'aec22d7973ed1a5cde185ac1d2ea713ea6a9920264c22a7f761f476c65529422',
+  '3145b6b943d688c42c9c6e79c6b94e54ed8fed939980087940b0886ae7d785e1',
   'The board list or its order changed from the reviewed 4,000-level preview');
 
 function canonical(paths) {
@@ -31,7 +31,7 @@ function canonical(paths) {
   return variants.sort()[0];
 }
 
-let arrows = 0, taps = 0, solves = 0, seed = 501;
+let single = 0, arrows = 0, taps = 0, solves = 0, seed = 501;
 const seen = new Set(), outlines = new Set();
 for (const [i, grid] of all.entries()) {
   const board = decode(grid);
@@ -61,7 +61,8 @@ for (const [i, grid] of all.entries()) {
     const open = paths.filter(p => !removed.has(p.id) && !obstacle(p, removed));
     assert(open.length > 0, 'Deadlock at ' + (i + 1));
     if (!depth) {
-      assert(open.length <= 4);
+      assert(open.length <= 2);
+      if (open.length === 1) single++;
       if ((i + 1) % 25 === 0) {
         assert.equal(open.length, 1);
       }
@@ -90,4 +91,6 @@ for (const [i, grid] of all.entries()) {
     solves++;
   }
 }
-console.log({layouts: seen.size, outlines: outlines.size, arrows, taps, solves});
+assert.equal(single, 3199);
+assert.equal(arrows, 463123);
+console.log({layouts: seen.size, outlines: outlines.size, arrows, single, taps, solves});

@@ -46,7 +46,7 @@ export function Panel({game}: {game: Session}): React.JSX.Element {
               <View style={s.help}>
                 <Label regular style={s.copy}>Tap anywhere on an arrow to send it out. A blocked tap costs one heart.</Label>
                 <Label regular style={s.copy}>Hold an arrow or use the ruler to check its path for free. The bulb gives two hints.</Label>
-                <Label regular style={s.copy}>Pinch to zoom, then drag to move the board.</Label>
+                <Label regular style={s.copy}>Tap the magnifier or pinch to zoom. Drag to move the board.</Label>
               </View>
               <Action title="Resume" onPress={game.close} />
               <Action title="Restart level" icon="restart" quiet onPress={() => game.open('restart')} />

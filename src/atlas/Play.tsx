@@ -76,7 +76,9 @@ export function Play({game}: {game: Session}): React.JSX.Element {
             accessibilityLabel="Check route" accessibilityState={{selected: game.ruler}} disabled={!game.playable}>
             <Icon name="ruler" size={icon} />
           </Tap>
-          {game.zoomed && <IconButton icon="fit" label="Reset zoom" size={21} style={styles.fit} onPress={() => game.resetZoom()} />}
+          <IconButton icon={game.zoomed ? 'fit' : 'magnify'} label={game.zoomed ? 'Reset zoom' : 'Zoom in'}
+            size={21} style={styles.fit} color="#2769af" disabled={!game.playable}
+            onPress={() => game.setZoom(!game.zoomed)} />
         </View>
       </View>
       <View style={[shared.row, styles.bottom, small && styles.smallBottom]}>
