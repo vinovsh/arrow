@@ -1,5 +1,17 @@
 # Arrow Escape · development checkpoint
 
+## Android 3.1.0 test build
+
+[Revision e6c4b966](https://github.com/vinovsh/arrow/commit/e6c4b9664dafd5259a2d87fa90f417979b23b8e7) includes the 4,000 approved “More arrows” layouts. The [Android build and checks](https://github.com/vinovsh/arrow/actions/runs/50992064709) passed after retrying a rate-limited Maven dependency download. `ArrowEscape-3.1.0-test.apk` is 67,320,056 bytes. Its SHA-256 is `60e5c7bf8101d324b2f56f501fdebda6f4ea4404ef68931b54870ab3eb34b11a`.
+
+- Android verified the signature and manifest for `com.arrowescape` version code 4. This APK uses the same development certificate as 3.0.0, sample rewarded ads and three ABIs (arm64-v8a, armeabi-v7a and x86_64).
+- Found all 4,000 approved layouts in the Hermes bundle. The campaign has 463,123 arrows across 124 shapes. The preview and app agreed on 8,000 hints and 463,123 sampled taps.
+- TypeScript, lint, 198 Jest tests, 80,000 randomized solves and 6,413,309 path taps passed. The upgrade keeps best scores, completed levels and settings. The new `attempt/dense/` keys isolate unfinished puzzles from the 3.0 layouts.
+- [Android 14 device test](https://github.com/vinovsh/arrow/actions/runs/50992064709/job/157433673056) cleared level 1 and checked hints, collisions, route inspection, both optional ad prompts, search, retry, zoom and pan on level 4,000, process restart, two saved attempts and Midnight mode. The finale resumed with 239 arrows after clearing its first path.
+- The SwiftShader emulator reported 88 late frames out of 92 during the rapid solve, with a median of 105 ms. The trace includes substantial waits around rendering and buffer swaps. Check frame pacing on physical devices and test ad playback before distribution.
+
+The [campaign notes](tools/CAMPAIGN_4000.md) contain the exact preview checksums, save keys and touch behavior. The [README](README.md) covers rebuilding the signed test APK.
+
 ## Android 3.0.0 test build
 
 The app and validated Android test build are from [main revision 7bb87bd0](https://github.com/vinovsh/arrow/commit/7bb87bd0019e51efb1a44e082a3474f4981ebae6). The APK is `ArrowEscape-3.0.0-test.apk` (66,514,268 bytes). Its SHA-256 is `ad53168ab5abac6c707d916ef62e7652a224ebead379feb842dadeacc5d825fa`.
@@ -17,7 +29,7 @@ The first run of the expanded smoke test selected the “Restart this level?” 
 
 The rapid-clear sample on the Android 14 SwiftShader emulator recorded 37 late frames out of 44, a median of 85 ms and a 95th percentile of 129 ms. All taps in the solve were accepted. The raw frame trace shows substantial waits around rendering and buffer swaps. These measurements cover a short run on a software GPU. Verify responsiveness on physical hardware before making a frame-rate claim.
 
-## Resuming work
+### Resuming work on 3.0
 
 The active campaign lives in `src/atlas`. The native renderer is `android/app/src/main/java/com/arrowescape/ArrowSurface.kt`. The [README](README.md) and [campaign notes](tools/CAMPAIGN_4000.md) cover rebuilding, saved progress, ad configuration and test procedures. On a later checkout compare the current branch with the app revision above before reusing its APK. Preserve the 4,000-board order and the separate attempt keys.
 
