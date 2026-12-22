@@ -1,5 +1,15 @@
 # Arrow Escape · development checkpoint
 
+## Android 3.4.0 test build
+
+[Revision 1ae061b4](https://github.com/vinovsh/arrow/commit/1ae061b41c6d3b64526a28a840a481a59e8bb9c0) produced the [signed APK](https://github.com/vinovsh/arrow/actions/runs/51143039136/job/157943537262). `ArrowEscape-3.4.0-test.apk` is 63,183,352 bytes with SHA-256 `2d94df80187eb121bdb3c90d02d9e80189ab8e62948be23a5db68ed1d2093c33`. Version code 7 uses the same certificate as 3.3 and Google's sample rewarded ad unit. Both emulator runs verified this hash. Subsequent changes cover tests and documentation only.
+
+- Level 1 now teaches four arrows with two free guided moves. Its previous unfinished attempt starts over. Earlier wins, stars, profile and scores stay intact. The package contains the new tutorial, all 3,999 unchanged follow-up boards, both art sheets and all 13 audio tracks. The leaderboard no longer displays the connection label.
+- Each attempt starts with three hints on levels 1–10 and one after that. Empty hints or hearts can repeatedly earn two hints or one heart respectively. The player chooses when to use earned hints. See [saves and rewards](tools/CAMPAIGN_4000.md) and [reaction rules](tools/REACTIONS.md).
+- [TypeScript, lint and 232 tests in 25 suites](https://github.com/vinovsh/arrow/actions/runs/51143039136/job/157943537495) passed alongside 80,000 randomized solves and 6,412,871 path checks. A separate session simulation cleared all 4,000 levels with 40 reloads. Testing 135 simulated ad requests covered retries, errors, double taps, early dismissal and resumed attempts.
+- The [Android 14 gameplay test](https://github.com/vinovsh/arrow/actions/runs/51143039136/job/157951221222) checked the tutorial, profile, standings, sequential unlocks, repeat prompts, settings, restart, saved state and 25 consecutive compact-screen exits. The [Google APIs emulator](https://github.com/vinovsh/arrow/actions/runs/51145415364/job/157951715372) earned one heart twice in the same Level 1 attempt, played through Level 10, verified the drop from three hints to one and earned two hints twice in Level 11.
+- The software-rendered Level 2 rapid solve reported a 300 ms median frame time. Check performance on physical devices and verify production signing, consent and ad configuration before release.
+
 ## Android 3.3.0 test build
 
 [Revision dc1ef38d](https://github.com/vinovsh/arrow/commit/dc1ef38da6328546eff03e72d2128b9e6ba1bfb9) produced the [signed APK](https://github.com/vinovsh/arrow/actions/runs/51077255753/job/157712807268). The Android 14 test used the same `ArrowEscape-3.3.0-test.apk` (63,182,204 bytes, SHA-256 `0496c987e81d594a2e4538d0a059f8bc35297bb6efdaddddff5791ae356b392b`). Version code 6 uses the 3.2 test certificate and sample rewarded ads. Install over 3.2 to keep local progress.
