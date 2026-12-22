@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.os.Build
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -139,11 +140,16 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
   private var celebrating = false
   private var finishing = false
   private var effects: BoardEffects? = null
+  private var layer: StationaryLayer? = null
+  private var stationaryDirty = true
+  private var canCache = false
+  private val lowRam by lazy(LazyThreadSafetyMode.NONE) {
+    react.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
+  }
 
   private fun burst(now: Long, x: Float, y: Float, power: Int) {
     if (effects == null) {
-      val lite = react.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
-      effects = BoardEffects(density, lite)
+      effects = BoardEffects(density, lowRam)
     }
     effects?.burst(now, x, y, power)
   }
@@ -202,7 +208,11 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
       flights.clear()
       bounce = null
     }
-    night = data.optBoolean("night")
+    val dark = data.optBoolean("night")
+    if (night != dark) stationaryDirty = true
+    night = dark
+    canCache = !small && motion && Build.VERSION.SDK_INT >= 29 && !lowRam
+    if (!canCache) layer = null
     val cue = data.optInt("spark")
     val power = data.optInt("power")
     if (motion && !changed && cue != spark && power in 1..5) {
@@ -257,6 +267,7 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
   }
 
   private fun rebuildPaths() {
+    stationaryDirty = true
     bodies.rewind()
     heads.rewind()
     dotCount = 0
@@ -275,6 +286,7 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
 
   override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
     super.onSizeChanged(w, h, oldw, oldh)
+    stationaryDirty = true
     updateTransform()
   }
 
@@ -340,6 +352,41 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
     return true
   }
 
+  private fun paintStationary(canvas: Canvas, ink: Int, weight: Float) {
+    if (dotCount > 0) {
+      brush.color = if (night) 0xff475b79.toInt() else 0xffc1cfe4.toInt()
+      brush.style = Paint.Style.STROKE
+      brush.strokeWidth = 2 * (1.45f * density / scale).coerceIn(.063f, .092f)
+      canvas.drawPoints(dots, 0, dotCount, brush)
+    }
+    paintPair(canvas, bodies, heads, ink, weight)
+  }
+
+  // The one fitted play surface can reuse its composited background between taps.
+  // Never allocate layers for the 25 thumbnails, zoom gestures or low-memory devices.
+  @android.annotation.TargetApi(29)
+  private inner class StationaryLayer {
+    private val node = android.graphics.RenderNode("Arrow board").apply {
+      setUseCompositingLayer(true, null)
+    }
+
+    fun draw(target: Canvas, ink: Int, weight: Float) {
+      if (stationaryDirty || !node.hasDisplayList()) {
+        node.setPosition(0, 0, width, height)
+        val c = node.beginRecording(width, height)
+        try {
+          c.translate(leftEdge, topEdge)
+          c.scale(scale, scale)
+          paintStationary(c, ink, weight)
+        } finally {
+          node.endRecording()
+        }
+        stationaryDirty = false
+      }
+      target.drawRenderNode(node)
+    }
+  }
+
   override fun onDraw(canvas: Canvas) {
     super.onDraw(canvas)
     if (pieces.isEmpty()) return
@@ -351,15 +398,15 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
     canvas.save()
     // Keep guides and exiting tails inside the play area even if the parent opts out of clipping.
     canvas.clipRect(0, 0, width, height)
+    val cached = canCache && canvas.isHardwareAccelerated && zoom == 1f &&
+      width > 0 && height > 0 && width.toLong() * height <= 2800000L
+    if (cached && Build.VERSION.SDK_INT >= 29) {
+      if (layer == null) layer = StationaryLayer()
+      layer?.draw(canvas, ink, weight)
+    }
     canvas.translate(leftEdge, topEdge)
     canvas.scale(scale, scale)
-    if (dotCount > 0) {
-      brush.color = if (night) 0xff475b79.toInt() else 0xffc1cfe4.toInt()
-      brush.style = Paint.Style.STROKE
-      brush.strokeWidth = 2 * (1.45f * density / scale).coerceIn(.063f, .092f)
-      canvas.drawPoints(dots, 0, dotCount, brush)
-    }
-    paintPair(canvas, bodies, heads, ink, weight)
+    if (!cached) paintStationary(canvas, ink, weight)
     if (blocked >= 0 && blocked != selected && !removed[blocked]) {
       var slide = 0f
       canvas.save()
@@ -454,6 +501,8 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
   override fun onDetachedFromWindow() {
     cancelTouch()
     effects?.clear()
+    layer = null
+    stationaryDirty = true
     flights.clear()
     bounce = null
     endIntro()

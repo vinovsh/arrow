@@ -139,7 +139,7 @@ export function Victory({game}: {game: Session}): React.JSX.Element {
             </View>
           ))}
         </View>
-        <Label style={s.secondary}>{game.board.paths.length} arrows  ·  {game.run.hearts}/3 hearts  ·  {game.run.hintsUsed} hints used</Label>
+        <Label style={s.secondary}>{game.board.paths.length} arrows  ·  {game.run.hearts}/3 hearts  ·  {game.run.hintsUsed} {game.run.hintsUsed === 1 ? 'hint' : 'hints'} used</Label>
         {result && result.badges.length > 0 && <View style={s.badges}>
           {result.badges.map(badge => <View key={badge} style={s.award}><Label style={s.awardText}>{badge}</Label></View>)}
         </View>}
