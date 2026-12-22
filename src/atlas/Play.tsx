@@ -10,6 +10,7 @@ import {Sky, sky, Sprite, Title, blue} from './Sky';
 import type {Session} from './Session';
 
 const colors = ['#69b7ff', '#227ff5'];
+const refillColors = ['#ff914a', '#d95416'];
 
 export function Play({game}: {game: Session}): React.JSX.Element {
   const {width, height} = useWindowDimensions();
@@ -20,8 +21,7 @@ export function Play({game}: {game: Session}): React.JSX.Element {
   const heartSize = Math.max(23, Math.min(31, width * .076));
   const arrowCount = game.left + (game.left === 1 ? ' arrow remaining' : ' arrows remaining');
   const heartCount = game.run.hearts + (game.run.hearts === 1 ? ' heart left' : ' hearts left');
-  const count = Math.max(0, 2 - game.run.hintsUsed);
-  const extra = game.run.hintsUsed === 2 && game.canReward;
+  const count = game.hintsLeft;
   const browse = () => game.open('levels');
   const tag = [styles.tag, small && styles.smallTag, night && styles.darkTag];
   const tagText = [styles.tagText, night && styles.bright];
@@ -58,13 +58,13 @@ export function Play({game}: {game: Session}): React.JSX.Element {
             </View>
             <View style={[styles.side, styles.right]}>
               <View style={[tag, !night && styles.difficulty]}>
-                <Label maxFontSizeMultiplier={1.1} style={tagText}>{labels[game.board.grid[2]]}</Label>
+                <Label maxFontSizeMultiplier={1.1} style={tagText}>{game.id === 1 ? 'Tutorial' : labels[game.board.grid[2]]}</Label>
               </View>
             </View>
           </Animated.View>
         </View>
         <ReactionBar cue={cue} combo={game.left ? combo : 0} companion={game.companion} motion={game.motion}
-          night={night} message={game.panel === 'play' ? game.message : ''} />
+          night={night} message={game.guidance} />
         <View style={styles.stage}>
           <Surface style={shared.full} scene={scene(game, night)} accessible
             accessibilityLabel={'Puzzle board, level ' + game.id + ', ' + game.board.grid[3]}
@@ -75,8 +75,8 @@ export function Play({game}: {game: Session}): React.JSX.Element {
           <Tap style={[styles.tool, compact]} onPress={() => game.reveal()}
             accessibilityLabel={'Hint, ' + count + ' left'} disabled={!game.playable}>
             <Icon name="bulb" size={icon} />
-            <LinearGradient colors={colors} style={styles.badge}>
-              <Label style={styles.badgeText} maxFontSizeMultiplier={1.05}>{extra ? '+' : count}</Label>
+            <LinearGradient colors={count ? colors : refillColors} style={styles.badge}>
+              <Label style={styles.badgeText} maxFontSizeMultiplier={1.05}>{count}</Label>
             </LinearGradient>
           </Tap>
           <Tap style={[styles.tool, compact, game.ruler && styles.selected]} onPress={() => game.measure()}

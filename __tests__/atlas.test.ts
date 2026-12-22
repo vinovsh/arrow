@@ -6,7 +6,9 @@ const first = decode(layout(1));
 describe('4,000-level campaign', () => {
   it('keeps the reviewed order across bundle boundaries', () => {
     expect(TOTAL).toBe(4000);
-    expect(first.paths).toHaveLength(36);
+    expect(first.paths).toHaveLength(4);
+    expect(first.grid[3]).toBe('Tutorial');
+    expect(decode(layout(2)).paths).toHaveLength(41);
     expect(decode(layout(6)).paths).toHaveLength(72);
     expect(layout(501)[3].toLowerCase()).toContain('robot');
     expect(layout(4000).slice(0, 4)).toEqual([46, 46, 3, 'Crown']);
@@ -42,19 +44,18 @@ describe('4,000-level campaign', () => {
     expect(move(board, next, 0).gone).toEqual([1, 0]);
   });
 
-  it('gives two hints and at most one earned hint without double charging', () => {
+  it('guides the four tutorial exits in order and never charges twice for a highlighted arrow', () => {
     let state = fresh();
-    for (let n = 0; n < 2; n++) {
+    for (let n = 0; n < 4; n++) {
+      const open = first.paths.filter(p => !state.gone.includes(p.id) && !obstacle(p, new Set(state.gone)));
+      expect(open.map(p => p.id)).toEqual([n]);
       const shown = hint(first, state);
+      expect(shown.focus).toBe(n);
       expect(hint(first, shown)).toBe(shown);
-      expect(obstacle(first.paths[shown.focus], new Set(state.gone))).toBe(0);
       state = move(first, shown, shown.focus);
     }
+    expect(state.hintsUsed).toBe(4);
     expect(hint(first, state)).toBe(state);
-    const extra = hint(first, state, true);
-    expect(extra.hintsUsed).toBe(3);
-    const last = move(first, extra, extra.focus);
-    expect(hint(first, last, true)).toBe(last);
   });
 
   it('restores legitimate partial runs and rejects an impossible move history', () => {
@@ -64,5 +65,7 @@ describe('4,000-level campaign', () => {
     expect(restore(first, {...valid, gone: [0, 0]})).toEqual(fresh());
     expect(restore(first, {...valid, hearts: 0})).toEqual(fresh());
     expect(restore(first, {...valid, hintsUsed: -1})).toEqual(fresh());
+    expect(restore(first, {...valid, hintsUsed: 9, revives: 3, hearts: 1})).toMatchObject({hintsUsed: 9, revives: 3});
+    expect(restore(first, {...valid, revives: undefined, revived: true, hearts: 1}).revives).toBe(1);
   });
 });

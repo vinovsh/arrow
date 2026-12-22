@@ -46,7 +46,7 @@ export function LeaderboardOverlay({
         <SkyHeader title="Leaderboard" back={() => invoke(onHome ?? onNext)}
           right={<Icon name="trophy" size={36}/>}/>
         <ScrollView style={shared.full} showsVerticalScrollIndicator={false} contentContainerStyle={s.content}>
-          <Label style={s.league}>{climb.after.leagueName} league  ·  Offline</Label>
+          <Label style={s.league}>{climb.after.leagueName} league</Label>
           <View style={[sky.raised, s.summary]}>
             <Tap onPress={onEdit} accessibilityLabel={'Edit profile, ' + name + ', ' + avatar}
               style={[shared.line, s.identity]}>

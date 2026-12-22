@@ -7,9 +7,10 @@ import {layout, TOTAL} from '../src/atlas/catalog.ts';
 globalThis.require = createRequire(new URL('../src/atlas/catalog.ts', import.meta.url));
 const all = Array.from({length: TOTAL}, (_, n) => layout(n + 1));
 assert.equal(TOTAL, 4000);
-assert.equal(createHash('sha256').update(JSON.stringify(all)).digest('hex'),
-  '3145b6b943d688c42c9c6e79c6b94e54ed8fed939980087940b0886ae7d785e1',
-  'The board list or its order changed from the reviewed 4,000-level preview');
+assert.deepEqual(all[0], [9, 9, 0, 'Tutorial', 'AARRRRRRRR.IIUUUUUU.AFDDDRRRRRR.ACRRRRRDDD']);
+assert.equal(createHash('sha256').update(JSON.stringify(all.slice(1))).digest('hex'),
+  'f75045cb826f6cb9586c87213f202f95974caa4ba778a96fc051d9b0768a4258',
+  'Levels 2–4,000 must match the reviewed preview in their original order');
 
 function canonical(paths) {
   const variants = [];
@@ -91,6 +92,6 @@ for (const [i, grid] of all.entries()) {
     solves++;
   }
 }
-assert.equal(single, 3199);
-assert.equal(arrows, 463123);
+assert.equal(single, 3200);
+assert.equal(arrows, 463091);
 console.log({layouts: seen.size, outlines: outlines.size, arrows, single, taps, solves});

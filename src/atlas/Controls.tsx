@@ -16,7 +16,7 @@ export function scene(game: Session, night: boolean) {
   const [w, h, , , code] = game.board.grid;
   const {gone, bad} = game.run;
   const cue = game.reactions.cue;
-  const focus = game.inspect >= 0 ? game.inspect : game.run.focus;
+  const focus = game.inspect >= 0 ? game.inspect : game.run.focus >= 0 ? game.run.focus : game.tutorialFocus;
   const distance = focus < 0 ? 0 : obstacle(game.board.paths[focus], new Set(gone));
   return JSON.stringify({
     w, h, code, night, gone, bad, focus, distance, session: game.serial,

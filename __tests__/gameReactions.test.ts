@@ -100,7 +100,7 @@ it('counts real misses including a revive and never awards a speed badge for unk
   const {manager, run, clear} = fixture(36);
   run.gone.push(0, 1);
   run.hearts = 1;
-  run.revived = true;
+  run.revives = 1;
   manager.reset(1, 36, run);
   manager.resume(5);
   for (let i = 3; i <= 36; i++) clear(i * 35);

@@ -15,10 +15,12 @@ import type {Attempt, Board} from './engine';
 const ROOT = 'arrow-escape/atlas/v1/';
 const valid = (id: number) => Number.isInteger(id) && id >= 1 && id <= TOTAL;
 // Keep scores and preferences on upgrade. Older path IDs refer to different arrows.
-const start = (id: number) => ROOT + 'attempt/dense/' + id;
+const start = (id: number) => ROOT + (id === 1 ? 'attempt/tutorial/' : 'attempt/dense/') + id;
+const freeHints = (id: number) => id <= 10 ? 3 : 1;
+export const HINT_REWARD = 2;
 type Panel = 'home' | 'profile' | 'play' | 'levels' | 'options' | 'restart' | 'won' | 'failed' | 'hint' | 'rank';
 export type Option = 'musicEnabled' | 'soundEnabled' | 'vibrationEnabled' | 'nightBoard' | 'motion' | 'companion' | 'celebrations';
-type Saved = Attempt & {stats?: RunStats};
+type Saved = Attempt & {stats?: RunStats; hintsLeft?: number};
 type Settings = {last: number; motion: boolean; companion: boolean; celebrations: boolean};
 
 interface Input {
@@ -46,6 +48,7 @@ export class Session {
   serial = 0;
   board: Board = decode(layout(1));
   run: Attempt = fresh();
+  hintsLeft = freeHints(1);
   records = new Map<number, number>();
   score = 0;
   profile = defaultProfile;
@@ -77,7 +80,9 @@ export class Session {
     if (saved) return saved;
     // 3.1–3.2 stored points only. Subtract the arrow base to recover
     // the hearts bonus with or without the 50 point no-hint bonus.
-    const bonus = score - layout(id)[4].split('.').length * 10;
+    // Keep the inferred stars of the original 36-arrow opener after upgrading.
+    const count = id === 1 && score >= 360 ? 36 : layout(id)[4].split('.').length;
+    const bonus = score - count * 10;
     return bonus === 175 || bonus === 225 ? 3 : bonus === 50 || bonus === 100 ? 2 : 1;
   }
   async setProfile(value: Profile) {
@@ -136,7 +141,26 @@ export class Session {
     return this.ready && this.active && this.panel === 'play' && !this.loading && !this.busy && this.left > 0 && this.run.hearts > 0;
   }
   get canReward() {
-    return this.id >= 6 && Ads.enabled;
+    return Ads.enabled;
+  }
+  get tutorialFocus() {
+    // The four tutorial paths are ordered from the only open exit inward.
+    return this.id === 1 && this.left >= 3 && !this.ruler ? this.run.gone.length : -1;
+  }
+  get guidance() {
+    if (this.panel !== 'play') return '';
+    if (this.message || this.id !== 1 || !this.left || !this.run.hearts) return this.message;
+    if (this.inspect >= 0) {
+      return obstacle(this.board.paths[this.inspect], new Set(this.run.gone))
+        ? 'Red means the path is blocked' : 'Clear path! Tap the blue arrow';
+    }
+    if (this.run.focus >= 0) return 'Tap the blue arrow';
+    switch (this.left) {
+      case 4: return 'Tap the blue arrow to let it out';
+      case 3: return 'Now the way is clear. Tap the blue arrow';
+      case 2: return 'Which arrow has a clear path?';
+      default: return 'One left! Tap it to finish';
+    }
   }
 
   snapshot = () => this.tick;
@@ -252,7 +276,7 @@ export class Session {
     });
   }
   private saveRun() {
-    const run = this.left && this.run.hearts ? {...this.run, stats: this.reactions.save()} : null;
+    const run = this.left && this.run.hearts ? {...this.run, hintsLeft: this.hintsLeft, stats: this.reactions.save()} : null;
     this.pending.set(this.id, run ?? fresh());
     this.persist(start(this.id), run);
   }
@@ -329,6 +353,12 @@ export class Session {
     this.board = board;
     this.run = restore(board, raw);
     const validStats = raw && raw.gone?.length === this.run.gone.length && raw.hearts === this.run.hearts;
+    // Keep the remaining balance separate from usage for scoring. Older saves
+    // recorded usage only. An ad always starts at zero and cannot stack.
+    const balance = validStats ? raw?.hintsLeft : undefined;
+    this.hintsLeft = typeof balance === 'number' && Number.isInteger(balance) &&
+      balance >= 0 && balance <= Math.max(freeHints(id), HINT_REWARD)
+      ? balance : Math.max(0, freeHints(id) - this.run.hintsUsed);
     this.reactions.reset(id, board.paths.length, this.run, validStats ? raw?.stats : undefined);
     if (this.active && !launch) this.reactions.resume();
     this.intro = !launch && this.motion && !this.run.gone.length && !this.run.hintsUsed && this.run.hearts === 3;
@@ -467,6 +497,7 @@ export class Session {
     this.inspect = -1;
     this.run = move(this.board, this.run, id);
     if (stop) {
+      if (this.id === 1 && this.run.hearts) this.notify('Blocked! Clear the arrow in front first', 1700);
       this.stop = stop;
       this.bump++;
       this.debounceUntil = Date.now() + Math.min(435, Math.max(270, 250 + stop * 13));
@@ -495,61 +526,61 @@ export class Session {
     }
   };
 
-  reveal(earned = false) {
-    if (!this.playable) {
+  reveal() {
+    if (!this.playable) return;
+    if (!this.hintsLeft) {
+      this.open('hint');
       return;
     }
-    if (this.run.focus < 0 && this.run.hintsUsed >= 2 && !earned) {
-      if (this.canReward && this.run.hintsUsed === 2) {
-        this.open('hint');
-      } else {
-        this.notify('Hold any arrow to inspect its route');
-        this.redraw();
-      }
-      return;
-    }
-    this.run = hint(this.board, this.run, earned);
     this.ruler = false;
     this.inspect = -1;
+    // Re-centering an existing suggestion or a free tutorial guide costs nothing.
+    if (this.tutorialFocus < 0 && this.run.focus < 0) {
+      const next = hint(this.board, this.run);
+      if (next === this.run) return;
+      this.run = next;
+      this.hintsLeft--;
+      this.saveRun();
+    }
     this.notify('Tap the blue arrow');
-    // A hint at high magnification should bring the arrow into view at that scale.
     this.setZoom(this.zoomed);
-    this.saveRun();
     Audio.play('hint');
   }
 
   async reward() {
     const life = this.panel === 'failed';
-    if (this.busy || !this.canReward || (life ? this.run.revived : this.panel !== 'hint' || this.run.hintsUsed !== 2)) {
+    if (this.busy || this.disposed || !this.canReward || !this.left ||
+        (life ? this.run.hearts !== 0 : this.panel !== 'hint' || this.hintsLeft !== 0 || !this.run.hearts)) {
       return;
     }
+    const token = this.request;
     this.busy = true;
     this.notify('');
     this.redraw();
     try {
       const earned = await Ads.showRewarded(life ? 'extra-life' : 'extra-hint');
-      if (this.disposed) {
+      if (this.disposed || token !== this.request) return;
+      if (!earned) {
+        this.notify('The ad closed before the reward was earned.', 3000);
         return;
       }
-      if (!earned) {
-        this.notify('The ad closed before the reward was earned.');
+      if (life) {
+        this.run = {...this.run, hearts: 1, revives: this.run.revives + 1};
+        this.debounceUntil = 0;
       } else {
-        this.busy = false;
-        this.history = [];
-        this.panel = 'play';
-        if (this.active) this.reactions.resume();
-        if (life) {
-          this.run = {...this.run, hearts: 1, revived: true};
-          this.saveRun();
-        } else {
-          this.reveal(true);
-        }
+        // Credit both hints before returning to play. The player chooses when to use them.
+        this.hintsLeft = HINT_REWARD;
       }
+      this.history = [];
+      this.panel = 'play';
+      if (this.active) this.reactions.resume();
+      this.saveRun();
+      this.notify(life ? '+1 heart' : '+' + HINT_REWARD + ' hints');
     } catch {
-      this.notify('No ad available right now. Try again later.', 3200);
+      if (!this.disposed && token === this.request) this.notify('No ad available right now. Try again later.', 3200);
     } finally {
       this.busy = false;
-      this.redraw();
+      if (!this.disposed) this.redraw();
     }
   }
   async privacy() {

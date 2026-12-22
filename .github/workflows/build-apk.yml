@@ -56,12 +56,12 @@ jobs:
           ./gradlew assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64 -PsampleAds=true
       - name: Verify signature, version, JS bundle and native libraries
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk ArrowEscape-3.3.0-test.apk
-          file=ArrowEscape-3.3.0-test.apk
+          cp android/app/build/outputs/apk/release/app-release.apk ArrowEscape-3.4.0-test.apk
+          file=ArrowEscape-3.4.0-test.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$file"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$file" > badging.txt
           grep -E '^(package:|launchable-activity:|native-code:)' badging.txt
-          grep -q "name='com.arrowescape'.*versionCode='6'.*versionName='3.3.0'" badging.txt
+          grep -q "name='com.arrowescape'.*versionCode='7'.*versionName='3.4.0'" badging.txt
           unzip -tq "$file"
           unzip -Z1 "$file" > contents.txt
           for entry in assets/index.android.bundle assets/fonts/AtlasBold.ttf lib/armeabi-v7a/libhermes.so lib/arm64-v8a/libhermes.so; do
@@ -71,7 +71,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ArrowEscape-Android-test
-          path: ArrowEscape-3.3.0-test.apk
+          path: ArrowEscape-3.4.0-test.apk
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
@@ -102,7 +102,7 @@ jobs:
           run-id: ${{ steps.source.outputs.run }}
       - name: Check APK and hardware acceleration
         run: |
-          sha256sum ArrowEscape-3.3.0-test.apk
+          sha256sum ArrowEscape-3.4.0-test.apk
           df -h "$HOME"
           mkdir -p "$HOME/.android/avd"
           echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
@@ -142,7 +142,7 @@ jobs:
           adb shell wm size 864x1872
           adb shell wm density 352
           sleep 2
-          adb install -r ArrowEscape-3.3.0-test.apk
+          adb install -r ArrowEscape-3.4.0-test.apk
           adb logcat -c
           mkdir -p checks
           adb logcat -v threadtime -s AndroidRuntime ReactNativeJS ReactNative ActivityManager libc OpenGLRenderer HWUI AdrenoGLES SwiftShader > checks/device.log &

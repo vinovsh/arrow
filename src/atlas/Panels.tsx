@@ -9,6 +9,7 @@ import {SaveStore} from '../storage/SaveStore';
 import {TOTAL} from './catalog';
 import {Action, IconButton, Label, Miniature, shared, Tap} from './Controls';
 import {Icon} from './Icon';
+import {HINT_REWARD} from './Session';
 import type {Option, Session} from './Session';
 
 const options: [Option, string][] = [
@@ -23,8 +24,8 @@ const options: [Option, string][] = [
 
 export function Panel({game}: {game: Session}): React.JSX.Element {
   const retry = () => { void game.enter(game.id, true); };
-  const ad = game.busy ? 'Loading…' : 'Watch ad for ' + (game.panel === 'failed' ? '1 heart' : '1 hint');
-  const reward = <Action title={ad} disabled={game.busy} onPress={() => { void game.reward(); }} quiet />;
+  const ad = game.busy ? 'Loading…' : 'Watch ad for ' + (game.panel === 'failed' ? '1 heart' : HINT_REWARD + ' hints');
+  const reward = game.canReward && <Action title={ad} disabled={game.busy} onPress={() => { void game.reward(); }} />;
   return (
     <View style={s.overlay}>
       <Pressable style={StyleSheet.absoluteFill} accessible={false}
@@ -49,7 +50,7 @@ export function Panel({game}: {game: Session}): React.JSX.Element {
               })}
               <View style={s.help}>
                 <Label regular style={s.copy}>Tap anywhere on an arrow to send it out. A blocked tap costs one heart.</Label>
-                <Label regular style={s.copy}>Hold an arrow or use the ruler to check its path for free. The bulb gives two hints.</Label>
+                <Label regular style={s.copy}>Hold an arrow or use the ruler to check its path for free. Levels 1–10 start with 3 hints. Later levels start with 1.</Label>
                 <Label regular style={s.copy}>Tap the magnifier or pinch to zoom. Drag to move the board.</Label>
               </View>
               <Action title={game.fromHome ? 'Done' : 'Resume'} onPress={game.close} />
@@ -65,7 +66,7 @@ export function Panel({game}: {game: Session}): React.JSX.Element {
           {game.panel === 'restart' && (
             <>
               <Label style={s.title}>Restart this level?</Label>
-              <Label regular style={s.sub}>Your hearts and hints will refill. Your moves on this board will be cleared.</Label>
+              <Label regular style={s.sub}>Restart with 3 hearts and {game.id <= 10 ? '3 free hints' : '1 free hint'}. Your moves on this board will be cleared.</Label>
               <Action title="Restart" onPress={retry} />
               <Action title="Keep playing" quiet onPress={() => game.open('play')} />
             </>
@@ -75,18 +76,18 @@ export function Panel({game}: {game: Session}): React.JSX.Element {
               <Icon name="heart" size={62} />
               <Label style={s.title}>Out of hearts</Label>
               <Label regular style={s.sub}>You cleared {game.run.gone.length} of {game.board.paths.length} arrows. Hold any arrow to check its route before you tap.</Label>
-              <Action title="Try again" icon="restart" disabled={game.busy} onPress={retry} />
-              {game.canReward && !game.run.revived && reward}
+              {reward}
+              <Action title="Try again" icon="restart" quiet={game.canReward} disabled={game.busy} onPress={retry} />
               <Action title="All levels" quiet disabled={game.busy} onPress={() => game.open('levels')} />
             </>
           )}
           {game.panel === 'hint' && (
             <>
               <Icon name="bulb" size={62} />
-              <Label style={s.title}>One more hint?</Label>
-              <Label regular style={s.sub}>You’ve used both free hints. You can still check any path with the ruler.</Label>
-              <Action title="Keep playing" disabled={game.busy} onPress={game.close} />
+              <Label style={s.title}>Out of hints</Label>
+              <Label regular style={s.sub}>You can still hold an arrow or use the ruler to check its path for free.</Label>
               {reward}
+              <Action title="Keep playing" quiet={game.canReward} disabled={game.busy} onPress={game.close} />
             </>
           )}
           {!!game.message && <Label style={s.notice} accessibilityLiveRegion="polite">{game.message}</Label>}

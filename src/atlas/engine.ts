@@ -116,19 +116,22 @@ export interface Attempt {
   gone: number[];
   hearts: number;
   hintsUsed: number;
-  revived: boolean;
+  revives: number;
   bad: number;
   focus: number;
 }
 
 export function fresh(): Attempt {
-  return {gone: [], hearts: 3, hintsUsed: 0, revived: false, bad: -1, focus: -1};
+  return {gone: [], hearts: 3, hintsUsed: 0, revives: 0, bad: -1, focus: -1};
 }
 
 // Revalidate saved moves against the actual board so corrupt saves cannot strand a player.
-export function restore(board: Board, saved: Partial<Attempt> | null): Attempt {
-  if (!saved || !Array.isArray(saved.gone) || saved.gone.length >= board.paths.length ||
-      ![1, 2, 3].includes(saved.hearts ?? 0) || ![0, 1, 2, 3].includes(saved.hintsUsed ?? -1)) {
+export function restore(board: Board, saved: (Partial<Attempt> & {revived?: boolean}) | null): Attempt {
+  // 3.3 stored one boolean. Count every earned continuation from now on.
+  const revives = saved?.revives ?? (saved?.revived === true ? 1 : 0);
+  if (!saved || !Number.isSafeInteger(revives) || revives < 0 || revives > Number.MAX_SAFE_INTEGER - 3 ||
+      !Array.isArray(saved.gone) || saved.gone.length >= board.paths.length ||
+      ![1, 2, 3].includes(saved.hearts ?? 0) || !Number.isSafeInteger(saved.hintsUsed) || saved.hintsUsed! < 0) {
     return fresh();
   }
   const gone = new Set<number>();
@@ -142,7 +145,7 @@ export function restore(board: Board, saved: Partial<Attempt> | null): Attempt {
   const focus = saved.focus ?? -1;
   const bad = saved.bad ?? -1;
   return {
-    gone: [...gone], revived: saved.revived === true,
+    gone: [...gone], revives,
     hearts: saved.hearts!, hintsUsed: saved.hintsUsed!,
     bad: live(bad) ? bad : -1,
     focus: live(focus) && !obstacle(board.paths[focus], gone) ? focus : -1,
@@ -161,8 +164,9 @@ export function move(board: Board, attempt: Attempt, id: number): Attempt {
 }
 
 // Prefer a legal exit that frees the most other paths. Break ties by length.
-export function hint(board: Board, attempt: Attempt, earned = false): Attempt {
-  if (!attempt.hearts || attempt.focus >= 0 || attempt.hintsUsed >= (earned ? 3 : 2)) {
+// Session owns the balance. This pure selector counts only a newly shown path.
+export function hint(board: Board, attempt: Attempt): Attempt {
+  if (!attempt.hearts || attempt.focus >= 0) {
     return attempt;
   }
   const removed = new Set(attempt.gone);

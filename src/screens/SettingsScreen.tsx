@@ -130,8 +130,7 @@ export function SettingsScreen({navigation}: Props): React.JSX.Element {
                 // short because there is nothing to disclose.
                 'Arrow Escape stores your progress and settings on this device only. ' +
                   'Optional rewarded ads are provided by Google AdMob and require internet. ' +
-                  'Google may process device and ad interaction data according to your privacy choices. ' +
-                  'Puzzle gameplay works offline.',
+                  'Google may process device and ad interaction data according to your privacy choices.',
               )
             }
           />

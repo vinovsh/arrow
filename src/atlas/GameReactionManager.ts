@@ -49,7 +49,7 @@ const combos: Record<number, [string, CelebrationSound, number]> = {
 const priority: Record<CueKind, number> = {
   praise: 1, blocked: 2, support: 2, combo: 3, achievement: 4, milestone: 5, complete: 6,
 };
-const wrongCount = (run: Attempt) => 3 + (run.revived ? 1 : 0) - run.hearts;
+const wrongCount = (run: Attempt) => 3 + run.revives - run.hearts;
 
 export function formatTime(ms: number) {
   const seconds = Math.floor(ms / 1000);
@@ -147,9 +147,14 @@ export class GameReactionManager {
     this.cleared++;
     this.consecutiveErrors = 0;
     this.longest = Math.max(this.longest, ++this.combo);
-    const [percent, message, power] = stages[this.stage];
-    if (this.cleared * 100 >= this.total * percent) {
+    // A single tutorial tap can cross multiple thresholds. Show the highest
+    // threshold reached, so the final tap always produces the completion cue.
+    const before = this.stage;
+    while (this.stage < stages.length && this.cleared * 100 >= this.total * stages[this.stage][0]) {
       this.stage++;
+    }
+    if (this.stage > before) {
+      const [percent, message, power] = stages[this.stage - 1];
       if (percent === 100) {
         this.pause(now);
         return this.show('complete', 'celebrating', message, power, arrow, now, 'level_complete', percent);

@@ -68,45 +68,112 @@ it('inspects paths for free, ignores a second bump and rejects stale board event
   expect(game.run.hearts).toBe(3);
 });
 
-it('continues exactly once after an earned heart and always offers a free replay', async () => {
+it('repeatedly earns one heart at zero, keeps progress and remembers every collision', async () => {
   tap(0);
   lose();
-  reward.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  reward.mockResolvedValueOnce(false);
   await game.reward();
   expect(game.panel).toBe('failed');
   expect(game.run.hearts).toBe(0);
-  await game.reward();
-  expect(game.panel).toBe('play');
-  expect(game.run.hearts).toBe(1);
-  expect(game.run.gone).toEqual([0]);
-  tap(2);
-  jest.advanceTimersByTime(650);
-  await game.reward();
-  expect(reward).toHaveBeenCalledTimes(2);
+  for (let i = 1; i <= 3; i++) {
+    reward.mockResolvedValueOnce(true);
+    await Promise.all([game.reward(), game.reward()]);
+    expect(game.panel).toBe('play');
+    expect(game.run).toMatchObject({hearts: 1, revives: i, gone: [0]});
+    expect(reward).toHaveBeenCalledTimes(i + 1);
+    expect(reward).toHaveBeenLastCalledWith('extra-life');
+    if (i === 3) break;
+    tap(2);
+    jest.advanceTimersByTime(650);
+    expect(game.panel).toBe('failed');
+  }
+  await game.enter(6);
+  expect(game.run.revives).toBe(3);
+  while (game.left) {
+    const gone = new Set(game.run.gone);
+    tap(game.board.paths.find(p => !gone.has(p.id) && !obstacle(p, gone))!.id);
+  }
+  expect(game.reactions.result).toMatchObject({moves: 77, stars: 1});
   await game.enter(6, true);
-  expect(game.run.hearts).toBe(3);
-  expect(game.run.gone).toEqual([]);
+  expect(game.run).toMatchObject({hearts: 3, revives: 0, gone: []});
 });
 
-it('prompts before a rewarded hint and keeps play available when a video fails', async () => {
-  for (let i = 0; i < 2; i++) {
+it('offers a heart even on the tutorial and ignores the old opening layout', async () => {
+  await AsyncStorage.setItem(key + 'attempt/dense/1', JSON.stringify({gone: [0], hearts: 2, hintsUsed: 2}));
+  await game.enter(1);
+  expect(game.tutorialFocus).toBe(0);
+  expect(game.guidance).toContain('blue arrow');
+  game.reveal();
+  expect(game.hintsLeft).toBe(3);
+  lose();
+  reward.mockResolvedValueOnce(true);
+  await game.reward();
+  expect(game.run.hearts).toBe(1);
+  tap(0);
+  expect(game.tutorialFocus).toBe(1);
+  tap(1);
+  expect(game.tutorialFocus).toBe(-1);
+  expect(game.guidance).toContain('clear path');
+});
+
+it('uses three hints through level ten, one from eleven onward and restores the allowance on replay', async () => {
+  await AsyncStorage.setItem(key + 'scores', JSON.stringify(Object.fromEntries(
+    Array.from({length: 10}, (_, i) => [i + 1, 500]))));
+  await game.load();
+  for (let id = 1; id <= 11; id++) {
+    await game.enter(id);
+    expect(game.hintsLeft).toBe(id <= 10 ? 3 : 1);
+  }
+  game.reveal();
+  expect(game.hintsLeft).toBe(0);
+  game.reveal();
+  expect(game.panel).toBe('hint');
+  game.close();
+  await game.enter(11, true);
+  expect(game.hintsLeft).toBe(1);
+});
+
+it('always offers two hints at zero, retries after dismissal or failure and saves unused rewards', async () => {
+  for (let i = 0; i < 3; i++) {
     game.reveal();
+    if (i < 2) game.reveal();
+    expect(game.hintsLeft).toBe(2 - i);
     tap(game.run.focus);
   }
   game.reveal();
   expect(game.panel).toBe('hint');
   expect(reward).not.toHaveBeenCalled();
-  reward.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(true);
-  await game.reward();
-  expect(game.run.hintsUsed).toBe(2);
-  expect(game.busy).toBe(false);
-  game.close();
-  expect(game.playable).toBe(true);
-  game.reveal();
-  await game.reward();
-  expect(game.run.hintsUsed).toBe(3);
-  expect(game.run.focus).toBeGreaterThanOrEqual(0);
-  expect(reward).toHaveBeenCalledWith('extra-hint');
+  reward.mockRejectedValueOnce(new Error('No ad')).mockResolvedValueOnce(false);
+  for (let i = 0; i < 2; i++) {
+    await game.reward();
+    expect(game.hintsLeft).toBe(0);
+    expect(game.busy).toBe(false);
+    expect(game.panel).toBe('hint');
+    game.close();
+    game.reveal();
+  }
+  for (let cycle = 0; cycle < 3; cycle++) {
+    expect(game.panel).toBe('hint');
+    reward.mockResolvedValueOnce(true);
+    await Promise.all([game.reward(), game.reward()]);
+    expect(reward).toHaveBeenCalledTimes(3 + cycle);
+    expect(reward).toHaveBeenLastCalledWith('extra-hint');
+    expect(game.playable).toBe(true);
+    expect(game.hintsLeft).toBe(2);
+    expect(game.run.hintsUsed).toBe(3 + cycle * 2);
+    expect(game.run.focus).toBe(-1);
+    game.reveal();
+    expect(game.hintsLeft).toBe(1);
+    tap(game.run.focus);
+    const other = new Session();
+    await other.load();
+    expect(other.hintsLeft).toBe(1);
+    expect(other.run).toEqual(game.run);
+    game.reveal();
+    expect(game.hintsLeft).toBe(0);
+    tap(game.run.focus);
+    game.reveal();
+  }
 });
 
 it('keeps separate attempts across sessions and clears only the restarted one', async () => {
@@ -274,7 +341,7 @@ it('bypasses motion while keeping the win accessible and charges no extra moves 
   }
   jest.advanceTimersByTime(150);
   expect(game.panel).toBe('won');
-  expect(game.reactions.result?.moves).toBe(36);
+  expect(game.reactions.result?.moves).toBe(4);
   expect(game.reactions.result?.stars).toBe(3);
   await game.enter(2);
   expect(game.reactions.result).toBeNull();
