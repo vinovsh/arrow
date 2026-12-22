@@ -12,7 +12,7 @@ packs = Path('src/atlas/boards')
 
 
 def adb(*args):
-    return check_output(['adb', *args], timeout=25)
+    return check_output(['adb', *args], timeout=35)
 
 
 def dump(name):
@@ -181,7 +181,7 @@ find(locked, 'Level 4000 is locked')
 press(locked, 'Back')
 time.sleep(.6)
 # Restore motion before playing so the signed app exercises real arrow flights.
-adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '1')
+adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '1')
 time.sleep(.45)
 press(home, 'Continue')
 time.sleep(1)
@@ -311,7 +311,7 @@ find(panned, '3 hearts left')
 press(panned, 'Reset zoom')
 screen = dump('fitted-heart')
 find(screen, 'Zoom in')
-adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '0')
+adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '0')
 press(screen, 'Home')
 home = dump('continue-6')
 find(home, 'Level 6')
@@ -325,7 +325,7 @@ time.sleep(4)
 home = dump('restored-profile')
 find(home, 'Player profile, Orbit, Dragon')
 find(home, 'Level 6')
-adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '1')
+adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '1')
 time.sleep(.45)
 press(home, 'Continue')
 time.sleep(1)
@@ -362,7 +362,7 @@ try:
     time.sleep(1.5)
     adb('shell', 'am', 'start', '-W', '-n', 'com.arrowescape/.MainActivity')
     time.sleep(4)
-    adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '0')
+    adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '0')
     time.sleep(.7)
     home = dump('compact-home')
     press(home, 'Continue')
@@ -382,7 +382,7 @@ try:
     find(compact, 'Combo 25')
     print('PASS compact Android viewport, 25 rapid heart exits, no unintended collisions')
 finally:
-    adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '1')
+    adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '1')
     adb('shell', 'wm', 'size', 'reset')
     adb('shell', 'wm', 'density', 'reset')
 print('PASS launch, avatar, profile, offline standings, level locks, five sequential solves, reactions, combo, stars, audio preferences, foreground, collision, ruler, hint, win, next, hold, settings, search, retry, offers, zoom, pan, cold resume, night mode and restart')

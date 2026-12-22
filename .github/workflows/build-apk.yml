@@ -145,7 +145,7 @@ jobs:
           adb logcat -v threadtime -s AndroidRuntime ReactNativeJS ReactNative ActivityManager libc OpenGLRenderer HWUI AdrenoGLES SwiftShader > checks/device.log &
           logger=$!
           trap 'kill "$logger" 2>/dev/null || true' EXIT
-          adb shell settings put global animator_duration_scale 0
+          adb shell settings put global transition_animation_scale 0
           adb shell am start -W -n com.arrowescape/.MainActivity
           python3 tools/androidSmoke.py
       - name: Save Android evidence
