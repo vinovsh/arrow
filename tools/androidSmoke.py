@@ -2,6 +2,7 @@
 from pathlib import Path
 from subprocess import check_output
 import json
+import os
 import re
 import time
 from xml.etree import ElementTree
@@ -117,6 +118,113 @@ def jump(screen, level):
     result = dump(prefix + 'level-' + str(level))
     find(result, 'Puzzle board, level ' + str(level) + ',')
     return result
+
+
+def sample_reward(screen, label, name):
+    # Only close the SDK activity. Never follow links or touch the ad creative.
+    press(screen, label)
+    time.sleep(17)  # The native bridge has a 15 second loading timeout.
+    def sample_visible():
+        activity = adb('shell', 'dumpsys', 'activity', 'activities').decode().splitlines()
+        return any('com.google.android.gms.ads.AdActivity' in line and
+                   ('topResumedActivity=' in line or 'mResumedActivity' in line) for line in activity)
+
+    if sample_visible():
+        time.sleep(30)
+        if sample_visible():
+            popup = dump(name + '-sample')
+            close = next((n for n in popup.iter('node') if n.get('clickable') == 'true' and
+                          n.get('content-desc', '').lower() in ('close', 'close ad', 'close video')), None)
+            if close is not None:
+                x, y, r, b = bounds(close)
+                tap((str((x+r)//2), str((y+b)//2)))
+                time.sleep(1.5)
+            if sample_visible():
+                adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+                time.sleep(2)
+    result = dump(name + '-return')
+    if any(n.get('content-desc') == label for n in result.iter('node')):
+        assert find(result, label).get('enabled') == 'true'
+        print('UNAVAILABLE or closed without reward. Retry remains enabled:', name, flush=True)
+        return result, False
+    find(result, 'Puzzle board')
+    print('Returned to play after sample:', name, flush=True)
+    return result, True
+
+
+def check_samples():
+    # Opt-in test run on a fresh emulator. Refuse every APK with a non-sample unit.
+    from zipfile import ZipFile
+    with ZipFile('ArrowEscape-3.4.0-test.apk') as package:
+        units = set()
+        for path in package.namelist():
+            if path.endswith('.dex'):
+                units.update(re.findall(rb'ca-app-pub-[0-9]+/[0-9]+', package.read(path)))
+        if units != {b'ca-app-pub-3940256099942544/5224354917'}:
+            raise RuntimeError('Sample ad unit required')
+    time.sleep(6)
+    press(dump('start'), 'Continue')
+    time.sleep(1.5)
+    hearts = hints = 0
+    for level in range(1, 12):
+        board = dump(f'board-{level}')
+        find(board, f'Puzzle board, level {level},')
+        find(board, 'Hint, 3 left' if level <= 10 else 'Hint, 1 left')
+        bad, order = moves(board, level)
+        if level == 1:
+            for _ in range(3):
+                tap(bad)
+                time.sleep(.8)
+            failed = dump('tutorial-fail')
+            for i in range(2):
+                board, earned = sample_reward(failed, 'Watch ad for 1 heart', f'heart-{i}')
+                if earned:
+                    find(board, '1 heart left')
+                    find(board, '4 arrows remaining')
+                    hearts += 1
+                    tap(bad)
+                    time.sleep(.8)
+                failed = dump(f'heart-offer-{i}')
+                find(failed, 'Watch ad for 1 heart')
+            press(failed, 'Try again')
+            time.sleep(1.5)
+        if level == 11:
+            press(board, 'Hint, 1 left')
+            time.sleep(.5)
+            tap(order[0])
+            time.sleep(.8)
+            board = dump('empty-bulb')
+            for i in range(2):
+                press(board, 'Hint, 0 left')
+                offer = dump(f'bulb-offer-{i}')
+                board, earned = sample_reward(offer, 'Watch ad for 2 hints', f'hints-{i}')
+                if earned:
+                    find(board, 'Hint, 2 left')
+                    for left in (2, 1):
+                        press(board, f'Hint, {left} left')
+                        time.sleep(.5)
+                        tap(order[1 + 2 * hints + 2 - left])
+                        time.sleep(.75)
+                        board = dump(f'bulb-{i}-{left}')
+                        find(board, f'Hint, {left-1} left')
+                    hints += 1
+                else:
+                    press(board, 'Keep playing')
+                    board = dump(f'no-reward-{i}')
+                    find(board, 'Hint, 0 left')
+            break
+        for point in order:
+            tap(point)
+        time.sleep(2.9)
+        press(dump(f'won-{level}'), 'Next level')
+        time.sleep(1.3)
+    print('PASS free hint allowances and repeated offers. Sample ads rewarded:',
+          hearts, 'heart videos and', hints, 'two-hint videos', flush=True)
+
+
+if os.environ.get('SAMPLE_REWARDS') == 'true':
+    check_samples()
+    raise SystemExit(0)
 
 
 time.sleep(.55)

@@ -1,6 +1,6 @@
-# Arrow Escape 3.2 · reactions and presentation
+# Arrow Escape 3.4 · reactions and presentation
 
-The 4,000 boards, collision rules, hint selection and point formula are unchanged. The app uses the Android canvas, React Native Animated, SVG, Reanimated, react-native-sound and haptics already included in the project. No new runtime dependencies are required.
+The four-arrow tutorial replaces the first board. Levels 2–4,000 keep their original geometry. Collision rules, legal hint selection and point formulas are unchanged. The app uses the Android canvas, React Native Animated, SVG, Reanimated, react-native-sound and haptics already included in the project. No new runtime dependencies are required.
 
 ## Events and priorities
 
@@ -17,15 +17,15 @@ The 4,000 boards, collision rules, hint selection and point formula are unchange
 
 Only one major message is visible at a time. A higher-priority event can replace it. The combo counter keeps its real value when higher-priority feedback wins. Ordinary praise has a three-second minimum interval and a move-spacing rule. Warning messages have a 900 ms cooldown. The usual red collision indicator and heart rules are independent of this cooldown.
 
-The milestone test is `cleared * 100 >= total * threshold`. Restoring an attempt skips every already crossed threshold. Restart clears progress, timer, streak, longest streak and visual feedback. Back-to-back taps commit to the shared session synchronously. Exits can overlap without waiting for a prior animation.
+The milestone test is `cleared * 100 >= total * threshold`. One move can cross multiple thresholds. The manager advances through them all and emits the highest. The tutorial therefore reaches 25%, 50%, 75% and 100% in four taps, with instructions in the message area until completion. Restoring an attempt skips every already crossed threshold. Restart clears progress, timer, streak, longest streak and visual feedback. Back-to-back taps commit to the shared session synchronously. Exits can overlap without waiting for a prior animation.
 
 ## Performance and achievements
 
-- Moves count successful exits and charged collisions. Inspections, hints, empty space, gestures and repeated contacts filtered by the collision guard do not count. A rewarded continuation preserves the previous mistakes.
+- Moves count successful exits and charged collisions. Inspections, hints, empty space, gestures and repeated contacts filtered by the collision guard do not count. The number of charged collisions is `3 + revives - hearts`. Each continuation increases both revives and hearts by one, preserving every previous mistake even after repeated ads.
 - Three stars mean zero collisions, two mean one collision and one means two or more collisions. Stars do not change points or unlocks. A new best requires improving a previously saved score.
 - A quick clear requires a known positive active play time averaging at most 1.5 seconds per arrow. Time pauses for menus, ads and backgrounding. A partial 3.1 attempt has no earlier time record. The screen shows a plus sign after its measured time and excludes it from quick-clear awards.
 - Flawless requires zero charged mistakes. Legendary streak requires at least 15 consecutive exits. A player earns a level-count badge for the 10th, 50th and 100th distinct clear. First clears of levels 500, 1000, 2000, 3000 and 4000 earn a separate badge. Opening a level through search cannot award it.
-- The existing attempt object carries optional timing and streak fields inside `stats`. All bests and attempts from version 3.1 retain their storage keys.
+- The existing attempt object carries optional timing and streak fields inside `stats`. All bests retain their storage keys. Only the new Level 1 geometry needs its own attempt key.
 
 ## Animation and audio
 
@@ -59,4 +59,4 @@ Settings independently control game sounds, music, celebration sounds, haptic fe
 
 ## Verification
 
-Run `npm run verify` in the repository. The device workflow installs the signed test APK, uses UI Automator and an independent solver to tap real arrows, records screenshots, exercises sound and companion switches, checks sequential unlocks and restores the saved level and player identity. The 3.3 workflow switches to 720 × 1440 and checks 25 consecutive exits on the level 6 heart. The 3.2 build evidence retains the earlier crown run. Its graphics report measures the emulator. [Build results and limitations](../PROGRESS.md) include frame timing and package verification. Test audio balance, haptic strength, frame pacing and actual ad playback on a physical phone before publishing.
+Run `npm run verify` in the repository. The device workflow installs the signed test APK, uses UI Automator and an independent solver to tap real arrows, records screenshots, exercises sound and companion switches, checks sequential unlocks and restores the saved level and player identity. The workflow switches to 720 × 1440 and checks 25 consecutive exits on the level 6 heart. The 3.2 build evidence retains the earlier crown run. Its graphics report measures the emulator. [Build results and limitations](../PROGRESS.md) include frame timing and package verification. Test audio balance, haptic strength, frame pacing and actual ad playback on a physical phone before publishing.

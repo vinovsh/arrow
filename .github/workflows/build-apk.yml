@@ -82,7 +82,9 @@ jobs:
       actions: read
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 18
+    env:
+      SAMPLE_REWARDS: ${{ contains(github.event.head_commit.message, '[sample-rewards]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Select this build or an earlier Android test run
@@ -116,8 +118,10 @@ jobs:
       - name: Install Android 14 system image
         timeout-minutes: 4
         run: |
-          sdkmanager "emulator" "system-images;android-34;default;x86_64"
-          echo no | avdmanager create avd --force -n flight --path "$ANDROID_AVD_HOME/flight.avd" -k "system-images;android-34;default;x86_64" --device pixel_5
+          image="system-images;android-34;default;x86_64"
+          if [[ "$SAMPLE_REWARDS" == true ]]; then image="system-images;android-34;google_apis;x86_64"; fi
+          sdkmanager "emulator" "$image"
+          echo no | avdmanager create avd --force -n flight --path "$ANDROID_AVD_HOME/flight.avd" -k "$image" --device pixel_5
           test -s "$ANDROID_AVD_HOME/flight.avd/config.ini"
           printf 'avd.ini.encoding=UTF-8\npath=%s/flight.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/flight.ini"
           sed -i 's/^disk.dataPartition.size.*/disk.dataPartition.size=2048M/' "$ANDROID_AVD_HOME/flight.avd/config.ini"
@@ -136,7 +140,7 @@ jobs:
           echo 'Emulator did not boot'
           exit 1
       - name: Install and test the signed APK
-        timeout-minutes: 9
+        timeout-minutes: 12
         run: |
           adb shell input keyevent 82
           adb shell wm size 864x1872
