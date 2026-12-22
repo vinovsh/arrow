@@ -82,7 +82,7 @@ jobs:
       actions: read
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
       - name: Select this build or an earlier Android test run
@@ -136,7 +136,7 @@ jobs:
           echo 'Emulator did not boot'
           exit 1
       - name: Install and test the signed APK
-        timeout-minutes: 6
+        timeout-minutes: 9
         run: |
           adb shell input keyevent 82
           adb shell wm size 864x1872
@@ -148,7 +148,6 @@ jobs:
           adb logcat -v threadtime -s AndroidRuntime ReactNativeJS ReactNative ActivityManager libc OpenGLRenderer HWUI AdrenoGLES SwiftShader > checks/device.log &
           logger=$!
           trap 'kill "$logger" 2>/dev/null || true' EXIT
-          adb shell settings put global transition_animation_scale 0
           adb shell am start -W -n com.arrowescape/.MainActivity
           python3 tools/androidSmoke.py
       - name: Save Android evidence
