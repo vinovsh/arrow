@@ -3,6 +3,11 @@ import Svg, {Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop} 
 
 // Reuse the artwork drawn for the approved preview, at device resolution.
 const glyphs = {
+  play: <Path d="M6 4Q6 2 8 3L20 11Q21.5 12 20 13L8 21Q6 22 6 20Z" fill="currentColor" strokeWidth="1.5"/>,
+  lock: <G><Path d="M7 10V7a5 5 0 1 1 10 0v3"/><Rect x="4" y="10" width="16" height="11" rx="3" fill="currentColor"/><Path d="M12 14v3" stroke="#eff9ff" strokeWidth="2.6"/></G>,
+  trophy: <G><Path d="M7 5H3Q2 12 9 12M17 5h4q1 7-6 7M12 15v5m-5 1h10" stroke="#ed9500"/><Path d="M6 3H18Q18 15 12 15Q6 15 6 3Z" fill="#ffcc12" stroke="#ffa100"/><Path d="M9 6l.4 2" stroke="white"/></G>,
+  edit: <G><Path d="m3 21 1.3-5.4L17.5 2.5q1-1 3 1t1 3L8.4 19.7Z" fill="currentColor"/><Path d="m15.5 4.5 4 4" stroke="white"/></G>,
+  dice: <G><Rect x="3" y="3" width="18" height="18" rx="5" fill="currentColor"/><Path d="M8 8h.1m7.8 0h.1m-4 4h.1m-4 4H8m8 0h-.1" strokeWidth="3" stroke="white"/></G>,
   chev: <G><Path d="m9 4 8 8-8 8"/></G>,
   back: <G><Path d="m15 4-8 8 8 8"/></G>,
   grid: <G><Rect x="2" y="2" width="7.8" height="7.8" rx="2"/><Rect x="14.2" y="2" width="7.8" height="7.8" rx="2"/><Rect x="2" y="14.2" width="7.8" height="7.8" rx="2"/><Rect x="14.2" y="14.2" width="7.8" height="7.8" rx="2"/></G>,
@@ -36,8 +41,9 @@ function Vector({name, size = 24, color = '#167df3'}: {
     case 'heart':
       return (
         <Svg width={size} height={size} viewBox="0 0 32 30" fill={color === 'lost' ? '#dee7f1' : 'url(#red)'}>
-          <Defs><LinearGradient id="red" x2="0" y2="100%"><Stop offset="0" stopColor="#ff5b56"/><Stop offset="1" stopColor="#ff303c"/></LinearGradient></Defs>
-          <Path d="M16 27.9c-.83 0-1.72-.54-2.69-1.36C6.07 20.15 1.22 16.23 1.22 10.15A8.05 8.05 0 0 1 9.31 2C12.08 2 14.38 3.24 16 5.45 17.62 3.24 19.92 2 22.69 2a8.05 8.05 0 0 1 8.09 8.15c0 6.08-4.85 10-12.09 16.39-.97.82-1.86 1.36-2.69 1.36Z"/>
+          <Defs><LinearGradient id="red" x2="0" y2="100%"><Stop offset="0" stopColor="#ffabab"/><Stop offset=".52" stopColor="#ff5246"/><Stop offset="1" stopColor="#e51228"/></LinearGradient></Defs>
+          <Path stroke="#fff" strokeWidth="1.4" d="M16 27.9c-.83 0-1.72-.54-2.69-1.36C6.07 20.15 1.22 16.23 1.22 10.15A8.05 8.05 0 0 1 9.31 2C12.08 2 14.38 3.24 16 5.45 17.62 3.24 19.92 2 22.69 2a8.05 8.05 0 0 1 8.09 8.15c0 6.08-4.85 10-12.09 16.39-.97.82-1.86 1.36-2.69 1.36Z"/>
+          {color !== 'lost' && <Path d="M5.5 10Q6 6 10 6" fill="none" stroke="white" strokeLinecap="round" strokeWidth="1.5"/>}
         </Svg>
       );
     case 'arrow':
@@ -79,7 +85,7 @@ function Vector({name, size = 24, color = '#167df3'}: {
     default:
       return (
         <Svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-          stroke={color} strokeLinecap="round" strokeLinejoin="round" strokeWidth={name === 'settings' ? 1.8 : 2.1}>
+          color={color} stroke={color} strokeLinecap="round" strokeLinejoin="round" strokeWidth={name === 'settings' ? 1.8 : 2.1}>
           {glyphs[name]}
         </Svg>
       );

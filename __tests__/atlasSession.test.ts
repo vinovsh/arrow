@@ -15,6 +15,9 @@ jest.mock('../src/ads/AdService', () => ({
   Ads: {enabled: true, showRewarded: jest.fn()},
 }));
 
+const key = 'arrow-escape/atlas/v1/';
+// Previously beaten boards remain available as replays while level six is current.
+const olderScores = {1: 585, 2: 635, 3: 590, 4: 550, 5: 400, 4000: 2625};
 let game: Session;
 let dispose: () => void;
 const reward = Ads.showRewarded as jest.Mock;
@@ -24,8 +27,10 @@ beforeEach(async () => {
   jest.clearAllMocks();
   reward.mockReset();
   await AsyncStorage.clear();
+  await AsyncStorage.setItem(key + 'scores', JSON.stringify(olderScores));
   game = new Session();
   dispose = game.connect();
+  await game.load();
   await game.enter(6);
 });
 afterEach(() => {
@@ -111,6 +116,7 @@ it('keeps separate attempts across sessions and clears only the restarted one', 
   await game.enter(4000);
   tap(0);
   const second = new Session();
+  await second.load();
   await second.enter(6);
   expect(second.run).toEqual(previous);
   await second.enter(6, true);
@@ -141,13 +147,15 @@ it('accepts back-to-back exits and never grants duplicate score for a replay', a
   await game.enter(6, true);
   solve();
   expect(game.score).toBe(best);
-  expect(game.records.size).toBe(1);
+  expect(game.records.size).toBe(Object.keys(olderScores).length + 1);
+  expect(game.starsFor(6)).toBe(3);
+  expect(game.current).toBe(7);
 });
 
 it('preserves scores and settings but skips 3.0 arrow IDs on upgrade', async () => {
   const root = 'arrow-escape/atlas/v1/';
   await AsyncStorage.setItem(root + 'settings', JSON.stringify({last: 4000, motion: false}));
-  await AsyncStorage.setItem(root + 'scores', JSON.stringify({6: 550}));
+  await AsyncStorage.setItem(root + 'scores', JSON.stringify({6: 550, 4000: 2425}));
   await AsyncStorage.setItem(root + 'attempt/4000', JSON.stringify({
     gone: [0], hintsUsed: 1, hearts: 1, revived: true,
   }));
@@ -198,6 +206,9 @@ it('derives feedback from moves, ignores inspection, and persists separate react
   expect(game.reactions.combo).toBe(0);
   expect(game.intro).toBe(true);
   await game.enter(7);
+  expect(game.id).toBe(6);
+  await game.enter(5);
+  expect(game.id).toBe(5);
   expect(game.reactions.combo).toBe(0);
 });
 
@@ -269,4 +280,96 @@ it('bypasses motion while keeping the win accessible and charges no extra moves 
   expect(game.reactions.result).toBeNull();
   expect(game.reactions.cue).toBeNull();
   expect(game.left).toBe(41);
+});
+
+it('starts at Home and never counts menus as playing time, including nested back presses', async () => {
+  await AsyncStorage.clear();
+  const fresh = new Session();
+  await fresh.load();
+  expect(fresh.panel).toBe('home');
+  expect(fresh.close()).toBe(false);
+  expect(fresh.current).toBe(1);
+  expect(fresh.profile).toEqual({name: 'SkyDash', avatar: 'Bird'});
+  fresh.open('options');
+  fresh.open('rank');
+  fresh.open('profile');
+  jest.advanceTimersByTime(30000);
+  await fresh.setProfile({name: '  Sky  Fox  ', avatar: 'Fox'});
+  expect(fresh.panel).toBe('rank');
+  expect(fresh.profile).toEqual({name: 'Sky Fox', avatar: 'Fox'});
+  fresh.close();
+  expect(fresh.panel).toBe('options');
+  fresh.close();
+  expect(fresh.panel).toBe('home');
+  expect(fresh.reactions.save().elapsed).toBe(0);
+  const reopened = new Session();
+  await reopened.load();
+  expect(reopened.profile).toEqual(fresh.profile);
+  expect(reopened.named).toBe(true);
+  expect(reopened.score).toBe(fresh.score);
+});
+
+it('rejects all future entry routes even when settings point at a locked board', async () => {
+  await AsyncStorage.clear();
+  await AsyncStorage.setItem(key + 'settings', JSON.stringify({last: 4000}));
+  await game.load();
+  expect(game.id).toBe(1);
+  game.open('levels');
+  for (const id of [0, 1.5, 2, 6, 4000, 4001]) {
+    await game.enter(id, true);
+    expect(game.id).toBe(1);
+    expect(game.panel).toBe('levels');
+  }
+  await game.enter(1);
+  const wrong = game.board.paths.find(p => obstacle(p, new Set()))!;
+  tap(wrong.id);
+  while (game.left) {
+    const gone = new Set(game.run.gone);
+    tap(game.board.paths.find(p => !gone.has(p.id) && !obstacle(p, gone))!.id);
+  }
+  jest.advanceTimersByTime(2500);
+  expect(game.current).toBe(2);
+  expect(game.starsFor(1)).toBe(2);
+  expect(game.canEnter(2)).toBe(true);
+  expect(game.canEnter(3)).toBe(false);
+  game.close();
+  expect(game.continueId).toBe(2);
+  await game.load();
+  expect(game.current).toBe(2);
+  expect(game.starsFor(1)).toBe(2);
+  await game.enter(1);
+  while (game.left) {
+    const gone = new Set(game.run.gone);
+    tap(game.board.paths.find(p => !gone.has(p.id) && !obstacle(p, gone))!.id);
+  }
+  jest.advanceTimersByTime(2500);
+  expect(game.current).toBe(2);
+  expect(game.starsFor(1)).toBe(3);
+  expect(game.records.size).toBe(1);
+});
+
+it('keeps old clears replayable, recovers stars and never skips unfinished levels', async () => {
+  await AsyncStorage.setItem(key + 'scores', JSON.stringify({1: 585, 2: 460, 6: 745, 4000: 40}));
+  await game.load();
+  expect([1, 2, 6, 4000].map(id => game.starsFor(id))).toEqual([3, 2, 1, 1]);
+  expect(game.current).toBe(3);
+  expect(game.canEnter(6)).toBe(true);
+  expect(game.canEnter(7)).toBe(false);
+  await game.enter(6);
+  tap(0);
+  game.open('home');
+  expect(game.continueId).toBe(6);
+  await game.enter(game.continueId);
+  expect(game.run.gone).toEqual([0]);
+  expect(game.current).toBe(3);
+});
+
+it('stops at 4000 after the whole campaign and validates saved avatar identifiers', async () => {
+  const scores = Object.fromEntries(Array.from({length: 4000}, (_, i) => [i + 1, 225]));
+  await AsyncStorage.setItem(key + 'scores', JSON.stringify(scores));
+  await AsyncStorage.setItem(key + 'profile', '{"name":"  ","avatar":"not a preset"}');
+  await game.load();
+  expect(game.current).toBe(4000);
+  expect(game.profile).toEqual({name: 'SkyDash', avatar: 'Bird'});
+  expect(game.canEnter(4001)).toBe(false);
 });

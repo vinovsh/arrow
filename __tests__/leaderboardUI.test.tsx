@@ -110,3 +110,16 @@ it('completion Continue works immediately instead of consuming a tap to skip its
   press('Continue');
   expect(onNext).toHaveBeenCalledTimes(1);
 });
+
+it('shows the selected name and avatar in both the profile header and the ranked row', () => {
+  const edit = jest.fn();
+  act(() => {
+    renderer = create(<LeaderboardOverlay visible climb={climb} onNext={() => {}}
+      onEdit={edit} profile={{name: 'Coral Dash', avatar: 'Dragon'}}/>);
+  });
+  press('Edit profile, Coral Dash, Dragon');
+  expect(edit).toHaveBeenCalledTimes(1);
+  const row = renderer.root.findAll(n => n.props.accessibilityLabel ===
+    'Rank ' + climb.after.playerRank + ', Coral Dash, 5100 points, Dragon');
+  expect(row.length).toBeGreaterThan(0);
+});

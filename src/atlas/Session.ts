@@ -6,6 +6,8 @@ import {Ads} from '../ads/AdService';
 import {Audio} from '../audio/AudioService';
 import {Haptics} from '../haptics/HapticService';
 import {SaveStore} from '../storage/SaveStore';
+import {defaultProfile, readProfile} from './profile';
+import type {Profile} from './profile';
 import {layout, TOTAL} from './catalog';
 import {decode, fresh, hint, move, obstacle, pick, restore} from './engine';
 import type {Attempt, Board} from './engine';
@@ -14,7 +16,7 @@ const ROOT = 'arrow-escape/atlas/v1/';
 const valid = (id: number) => Number.isInteger(id) && id >= 1 && id <= TOTAL;
 // Keep scores and preferences on upgrade. Older path IDs refer to different arrows.
 const start = (id: number) => ROOT + 'attempt/dense/' + id;
-type Panel = 'play' | 'levels' | 'options' | 'restart' | 'won' | 'failed' | 'hint' | 'rank';
+type Panel = 'home' | 'profile' | 'play' | 'levels' | 'options' | 'restart' | 'won' | 'failed' | 'hint' | 'rank';
 export type Option = 'musicEnabled' | 'soundEnabled' | 'vibrationEnabled' | 'nightBoard' | 'motion' | 'companion' | 'celebrations';
 type Saved = Attempt & {stats?: RunStats};
 type Settings = {last: number; motion: boolean; companion: boolean; celebrations: boolean};
@@ -46,7 +48,59 @@ export class Session {
   run: Attempt = fresh();
   records = new Map<number, number>();
   score = 0;
-  panel: Panel = 'play';
+  profile = defaultProfile;
+  named = false;
+  panel: Panel = 'home';
+  private history: Panel[] = [];
+  private bestStars = new Map<number, number>();
+  private firstOpen = 1;
+
+  // A sparse pre-3.3 score remains replayable, but cannot unlock the whole gap.
+  private advance() {
+    while (this.firstOpen < TOTAL && this.records.has(this.firstOpen)) this.firstOpen++;
+  }
+  canEnter(id: number) {
+    return valid(id) && (id <= this.firstOpen || this.records.has(id));
+  }
+  get current() { return this.firstOpen; }
+  get continueId() {
+    const midReplay = this.run.gone.length || this.run.hearts < 3 || this.run.hintsUsed;
+    return this.left && this.run.hearts && midReplay && this.canEnter(this.id) ? this.id : this.current;
+  }
+  get fromHome() {
+    return this.panel === 'home' || this.history[0] === 'home';
+  }
+  starsFor(id: number) {
+    const score = this.records.get(id);
+    if (!score) return 0;
+    const saved = this.bestStars.get(id);
+    if (saved) return saved;
+    // 3.1–3.2 stored points only. Subtract the arrow base to recover
+    // the hearts bonus with or without the 50 point no-hint bonus.
+    const bonus = score - layout(id)[4].split('.').length * 10;
+    return bonus === 175 || bonus === 225 ? 3 : bonus === 50 || bonus === 100 ? 2 : 1;
+  }
+  async setProfile(value: Profile) {
+    if (this.busy || this.panel !== 'profile') return;
+    const profile = readProfile(value);
+    this.busy = true;
+    this.notify('');
+    this.redraw();
+    try {
+      await AsyncStorage.setItem(ROOT + 'profile', JSON.stringify(profile));
+      if (this.disposed) return;
+      this.profile = profile;
+      this.named = true;
+      this.busy = false;
+      this.close();
+    } catch {
+      this.busy = false;
+      if (!this.disposed) {
+        this.notify('Could not save your profile. Please try again.', 3500);
+        this.redraw();
+      }
+    }
+  }
   readonly reactions = new GameReactionManager();
   companion = true;
   celebrations = true;
@@ -140,11 +194,13 @@ export class Session {
   }
 
   async load() {
-    const [settings, meta, records, reduced] = await Promise.all([
+    const [settings, meta, records, reduced, profile, stars] = await Promise.all([
       SaveStore.load(),
       read<Settings>(ROOT + 'settings'),
       read<Record<string, number>>(ROOT + 'scores'),
       AccessibilityInfo.isReduceMotionEnabled().catch(() => false),
+      read<Profile>(ROOT + 'profile'),
+      read<Record<string, number>>(ROOT + 'stars'),
     ]);
     if (this.disposed) {
       return;
@@ -157,11 +213,20 @@ export class Session {
         this.score += points;
       }
     }
+    this.profile = readProfile(profile);
+    this.named = !!profile;
+    this.bestStars.clear();
+    for (const [key, value] of Object.entries(stars || {})) {
+      if (this.records.has(+key) && [1, 2, 3].includes(value)) this.bestStars.set(+key, value);
+    }
+    this.firstOpen = 1;
+    this.advance();
     this.reduced = reduced;
     this.animate = meta?.motion !== false;
     this.companion = meta?.companion !== false;
     this.celebrations = typeof meta?.celebrations === 'boolean' ? meta.celebrations : settings.soundEnabled;
-    await this.enter(meta && valid(meta.last) ? meta.last : 1);
+    // Restore an eligible attempt for Continue. Menus never start the puzzle clock.
+    await this.enter(meta && this.canEnter(meta.last) ? meta.last : this.current, false, true);
     if (!this.disposed) {
       Audio.preload().then(() => {
         if (!this.disposed) {
@@ -195,12 +260,18 @@ export class Session {
     const points = this.board.paths.length * 10 + this.run.hearts * 25 +
       (this.run.hintsUsed === 0 ? 50 : 0) + (this.run.hearts === 3 ? 100 : 0);
     const previous = this.records.get(this.id) ?? 0;
+    const stars = this.starsFor(this.id);
     if (points > previous) {
       this.records.set(this.id, points);
       this.score += points - previous;
       this.persist(ROOT + 'scores', Object.fromEntries(this.records));
     }
-    this.reactions.finish(previous, points, this.records.size);
+    this.advance();
+    const result = this.reactions.finish(previous, points, this.records.size);
+    if (result && result.stars > stars) {
+      this.bestStars.set(this.id, result.stars);
+      this.persist(ROOT + 'stars', Object.fromEntries(this.bestStars));
+    }
   }
   // Native completion is emitted after the last moving tail leaves the surface.
   // The timeout covers view loss or a dropped bridge event.
@@ -238,8 +309,8 @@ export class Session {
     }
   }
 
-  async enter(id: number, restart = false) {
-    if (this.busy || !valid(id)) {
+  async enter(id: number, restart = false, launch = false) {
+    if (this.busy || this.loading || !this.canEnter(id)) {
       return;
     }
     if (this.playable && this.ready) {
@@ -259,15 +330,16 @@ export class Session {
     this.run = restore(board, raw);
     const validStats = raw && raw.gone?.length === this.run.gone.length && raw.hearts === this.run.hearts;
     this.reactions.reset(id, board.paths.length, this.run, validStats ? raw?.stats : undefined);
-    if (this.active) this.reactions.resume();
-    this.intro = this.motion && !this.run.gone.length && !this.run.hintsUsed && this.run.hearts === 3;
+    if (this.active && !launch) this.reactions.resume();
+    this.intro = !launch && this.motion && !this.run.gone.length && !this.run.hintsUsed && this.run.hearts === 3;
     this.celebrating = false;
     this.serial++;
     this.debounceUntil = 0;
     this.inspect = -1;
     this.bump = this.stop = 0;
     this.ruler = this.zoomed = false;
-    this.panel = 'play';
+    this.history = [];
+    this.panel = launch ? 'home' : 'play';
     this.notify('');
     this.loading = false;
     this.ready = true;
@@ -285,7 +357,7 @@ export class Session {
     }
     this.notify('');
     this.ruler = false;
-    if (panel === 'levels' || panel === 'rank') {
+    if (panel === 'levels' || panel === 'rank' || panel === 'home' || panel === 'profile') {
       // These screens unmount the surface and its native viewport.
       this.zoomed = false;
     }
@@ -293,6 +365,11 @@ export class Session {
     if (this.panel === 'play') {
       this.reactions.pause();
       if (this.run.gone.length || this.run.hintsUsed || this.run.hearts < 3) this.saveRun();
+    }
+    if (panel === 'home' || panel === 'play') {
+      this.history = [];
+    } else if (panel !== this.panel) {
+      this.history.push(this.panel);
     }
     this.panel = panel;
     if (this.playable) this.reactions.resume();
@@ -302,29 +379,21 @@ export class Session {
     if (this.busy || this.loading) {
       return true;
     }
-    switch (this.panel) {
-      case 'play':
-        if (this.ruler || this.inspect >= 0 || this.zoomed) {
-          this.ruler = false;
-          this.inspect = -1;
-          this.notify('');
-          this.setZoom(false);
-          return true;
-        }
-        return false;
-      case 'failed':
-      case 'won':
-        this.open('levels');
-        break;
-      case 'levels':
-        this.open(!this.left ? 'won' : !this.run.hearts ? 'failed' : 'play');
-        break;
-      case 'rank':
-      case 'restart':
-        this.open('options');
-        break;
-      default:
-        this.open('play');
+    if (this.panel === 'home') return false;
+    if (this.panel === 'play' && (this.ruler || this.inspect >= 0 || this.zoomed)) {
+      this.ruler = false;
+      this.inspect = -1;
+      this.notify('');
+      this.setZoom(false);
+      return true;
+    }
+    if (this.panel === 'play' || this.panel === 'won' || this.panel === 'failed') {
+      this.open('home');
+    } else {
+      this.notify('');
+      this.panel = this.history.pop() ?? 'home';
+      if (this.playable) this.reactions.resume();
+      this.redraw();
     }
     return true;
   };
@@ -466,6 +535,7 @@ export class Session {
         this.notify('The ad closed before the reward was earned.');
       } else {
         this.busy = false;
+        this.history = [];
         this.panel = 'play';
         if (this.active) this.reactions.resume();
         if (life) {

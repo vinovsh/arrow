@@ -52,8 +52,10 @@ export function Panel({game}: {game: Session}): React.JSX.Element {
                 <Label regular style={s.copy}>Hold an arrow or use the ruler to check its path for free. The bulb gives two hints.</Label>
                 <Label regular style={s.copy}>Tap the magnifier or pinch to zoom. Drag to move the board.</Label>
               </View>
-              <Action title="Resume" onPress={game.close} />
-              <Action title="Restart level" icon="restart" quiet onPress={() => game.open('restart')} />
+              <Action title={game.fromHome ? 'Done' : 'Resume'} onPress={game.close} />
+              {game.fromHome
+                ? <Action title="Player profile" icon="edit" quiet onPress={() => game.open('profile')} />
+                : <Action title="Restart level" icon="restart" quiet onPress={() => game.open('restart')} />}
               <View style={[shared.row, s.links]}>
                 <Tap style={s.link} onPress={() => game.open('rank')}><Label style={s.smaller}>Leaderboard</Label></Tap>
                 <Tap style={s.link} onPress={() => { void game.privacy(); }}><Label style={s.smaller}>Ad privacy</Label></Tap>
@@ -110,7 +112,8 @@ export function Victory({game}: {game: Session}): React.JSX.Element {
     animation.start();
     return () => animation.stop();
   }, [game.motion, reveal]);
-  const next = game.id < TOTAL;
+  const target = game.canEnter(game.id + 1) ? game.id + 1 : game.current;
+  const next = game.id < TOTAL || game.records.size < TOTAL;
   const browse = () => game.open('levels');
   const stats = [
     ['Time', result ? formatTime(result.elapsed) + (result.timed ? '' : '+') : '—'],
@@ -144,8 +147,8 @@ export function Victory({game}: {game: Session}): React.JSX.Element {
           {result.badges.map(badge => <View key={badge} style={s.award}><Label style={s.awardText}>{badge}</Label></View>)}
         </View>}
         <Tap style={s.advance} accessibilityLabel={next ? 'Next level' : 'Browse all levels'}
-          onPress={() => next ? void game.enter(game.id + 1) : browse()}>
-          <Label style={s.next}>{next ? 'Next level · ' + (game.id + 1) : 'Browse all levels'}</Label>
+          onPress={() => next ? void game.enter(target) : browse()}>
+          <Label style={s.next}>{next ? 'Next level · ' + target : 'Browse all levels'}</Label>
           <Icon name="go" size={21} />
         </Tap>
         <Tap style={s.again} onPress={next ? browse : () => { void game.enter(game.id, true); }}>
@@ -159,7 +162,7 @@ export function Victory({game}: {game: Session}): React.JSX.Element {
 }
 
 const s = StyleSheet.create({
-  overlay: {...StyleSheet.absoluteFillObject, backgroundColor: '#06173560', padding: 18, alignItems: 'center', justifyContent: 'center'},
+  overlay: {...StyleSheet.absoluteFillObject, zIndex: 10, backgroundColor: '#06173560', padding: 18, alignItems: 'center', justifyContent: 'center'},
   sheet: {width: '100%', maxWidth: 365, maxHeight: '100%', borderRadius: 27, elevation: 10, shadowColor: '#10335d', backgroundColor: '#fff'},
   panel: {alignItems: 'center', paddingHorizontal: 22, paddingVertical: 20},
   dismiss: {position: 'absolute', top: 13, right: 10},

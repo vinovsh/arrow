@@ -1,13 +1,12 @@
 import React, {useEffect, useMemo, useRef} from 'react';
-import {ScrollView, StyleSheet, Text, View} from 'react-native';
+import {ScrollView, StyleSheet, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {menuTheme as theme} from '../theme/menuTheme';
-import {type as typography} from '../theme/menuTypography';
-import {MenuBackdrop} from './MenuBackdrop';
-import {ProfileAvatar} from './ProfileAvatar';
-import {avatarFor} from '../theme/avatars';
-import {AppIcon} from './AppIcon';
-import {Button} from './Button';
+import {Label, shared, Tap} from '../atlas/Controls';
+import {Icon} from '../atlas/Icon';
+import {blue, Portrait, Primary, Sky, sky, SkyHeader} from '../atlas/Sky';
+import {avatars} from '../atlas/profile';
+import type {Profile} from '../atlas/profile';
+import {hashSeed} from '../utils/rng';
 import type {Climb} from '../game/leaderboard/board';
 
 interface Props {
@@ -16,231 +15,95 @@ interface Props {
   onNext: () => void;
   onHome?: () => void;
   primaryLabel?: string;
+  profile?: Profile;
+  onEdit?: () => void;
 }
 
-/** Compact standings; scrollable results and immediately available footer actions. */
+/** Reuse the existing offline league and five-row window, with one identity for both player slots. */
 export function LeaderboardOverlay({
-  visible,
-  climb,
-  onNext,
-  onHome,
-  primaryLabel = 'Next Level',
+  visible, climb, onNext, onHome, primaryLabel = 'Next Level', profile, onEdit,
 }: Props): React.JSX.Element | null {
   const insets = useSafeAreaInsets();
   const actionTaken = useRef(false);
-  useEffect(() => {
-    actionTaken.current = false;
-  }, [visible, climb]);
+  useEffect(() => { actionTaken.current = false; }, [visible, climb]);
   const rows = useMemo(() => {
-    const count = Math.min(5, climb.after.rows.length);
-    const first = Math.max(
-      0,
-      Math.min(
-        climb.after.playerRank - 1 - Math.floor(count / 2),
-        climb.after.rows.length - count,
-      ),
-    );
-    return climb.after.rows.slice(first, first + count);
+    const first = Math.max(0, Math.min(climb.after.playerRank - 3, climb.after.rows.length - 5));
+    return climb.after.rows.slice(first, first + 5);
   }, [climb]);
-  if (!visible) {
-    return null;
-  }
+  if (!visible) return null;
   const player = climb.after.rows.find(row => row.isPlayer);
-  const invoke = (action: () => void): void => {
-    if (actionTaken.current) {
-      return;
-    }
+  const name = profile?.name ?? 'You';
+  const avatar = profile?.avatar ?? 'Bird';
+  const invoke = (action: () => void) => {
+    if (actionTaken.current) return;
     actionTaken.current = true;
     action();
   };
   return (
-    <View
-      style={[
-        styles.root,
-        {paddingTop: insets.top, paddingBottom: insets.bottom},
-      ]}>
-      <MenuBackdrop />
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}>
-        <Text accessibilityRole="header" style={styles.title}>
-          Leaderboard
-        </Text>
-        <Text style={styles.subtitle}>{climb.after.leagueName} league</Text>
-        <View style={styles.summary}>
-          <ProfileAvatar kind="player" size={64} />
-          <View style={styles.stat}>
-            <Text style={styles.label}>Your rank</Text>
-            <Text style={styles.value}>#{climb.after.playerRank}</Text>
-          </View>
-          <View style={styles.stat}>
-            <Text style={styles.label}>Your points</Text>
-            <Text style={styles.value}>
-              {(player?.score ?? 0).toLocaleString()}
-            </Text>
-          </View>
-        </View>
-        {climb.gained > 0 && (
-          <Text style={styles.gain}>
-            +{climb.gained.toLocaleString()} points
-            {climb.placesGained > 0
-              ? ` · Up ${climb.placesGained} ${
-                  climb.placesGained === 1 ? 'place' : 'places'
-                }`
-              : ''}
-          </Text>
-        )}
-        <View style={styles.table}>
-          {rows.map(row => (
-            <View
-              key={row.id}
-              style={[styles.row, row.isPlayer && styles.player]}
-              accessibilityLabel={`Rank ${row.rank}, ${
-                row.isPlayer ? 'You' : row.name
-              }, ${row.score} points`}>
-              <View
-                style={[
-                  styles.rankBadge,
-                  {
-                    backgroundColor: {
-                      player: theme.pastel.sky,
-                      cat: theme.pastel.lavender,
-                      ibis: theme.pastel.peach,
-                      fox: theme.pastel.mint,
-                      bird: theme.pastel.sky,
-                    }[avatarFor(row)],
-                  },
-                ]}>
-                <Text style={[styles.rank, row.isPlayer && styles.playerName]}>
-                  {row.rank}
-                </Text>
-              </View>
-              <ProfileAvatar
-                id={row.id}
-                name={row.name}
-                isPlayer={row.isPlayer}
-                highlighted={row.isPlayer}
-                size={44}
-              />
-              <Text
-                style={[styles.name, row.isPlayer && styles.playerName]}
-                numberOfLines={1}>
-                {row.isPlayer ? 'You' : row.name}
-              </Text>
-              <Text style={styles.points}>{row.score.toLocaleString()}</Text>
+    <View style={[s.root, !profile && {paddingTop: insets.top, paddingBottom: insets.bottom}]}>
+      <Sky/>
+      <View style={[sky.bounds, shared.full]}>
+        <SkyHeader title="Leaderboard" back={() => invoke(onHome ?? onNext)}
+          right={<Icon name="trophy" size={36}/>}/>
+        <ScrollView style={shared.full} showsVerticalScrollIndicator={false} contentContainerStyle={s.content}>
+          <Label style={s.league}>{climb.after.leagueName} league  ·  Offline</Label>
+          <View style={[sky.raised, s.summary]}>
+            <Tap onPress={onEdit} accessibilityLabel={'Edit profile, ' + name + ', ' + avatar}
+              style={[shared.line, s.identity]}>
+              <Portrait avatar={avatar} size={60}/>
+              <Label style={[sky.heavy, s.name]} numberOfLines={1} adjustsFontSizeToFit>{name}</Label>
+              {onEdit && <Icon name="edit" size={18}/>}
+            </Tap>
+            <View style={[shared.row, s.stats]}>
+              <View style={s.stat}><Label style={s.small}>Your rank</Label>
+                <Label style={[sky.heavy, s.value]}>#{climb.after.playerRank}</Label></View>
+              <View style={s.stat}><Label style={s.small}>Your points</Label>
+                <Label style={[sky.heavy, s.value]}>{(player?.score ?? 0).toLocaleString()}</Label></View>
             </View>
-          ))}
+          </View>
+          {climb.gained > 0 && <Label style={s.league}>
+            +{climb.gained.toLocaleString()} points{climb.placesGained ? '  ·  Up ' + climb.placesGained : ''}
+          </Label>}
+          {rows.map(row => {
+            const display = row.isPlayer ? name : row.name;
+            const face = row.isPlayer ? avatar : avatars[Math.abs(hashSeed(row.id)) % avatars.length];
+            return (
+              <View key={row.id} accessible
+                accessibilityLabel={'Rank '+row.rank+', '+display+', '+row.score+' points, '+face}
+                style={[shared.line, sky.raised, s.row, row.isPlayer && s.player]}>
+                <Label style={[sky.heavy, s.rank]}>{row.rank}</Label>
+                <Portrait avatar={face} size={38}/>
+                <Label style={[sky.heavy, s.handle, row.isPlayer && s.active]} numberOfLines={1}>{display}</Label>
+                <Label style={s.points}>{row.score.toLocaleString()}</Label>
+              </View>
+            );
+          })}
+        </ScrollView>
+        <View style={s.footer} testID="leaderboard-actions">
+          <Primary title={primaryLabel} icon={profile ? 'back' : 'chev'} small onPress={() => invoke(onNext)}/>
+          {onHome && <Tap onPress={() => invoke(onHome)} accessibilityLabel="Home" style={s.home}><Label>Home</Label></Tap>}
         </View>
-      </ScrollView>
-      <View style={styles.footer} testID="leaderboard-actions">
-        <Button
-          label={primaryLabel}
-          variant="play"
-          trailingIcon={<AppIcon name="chevron" color="#FFFFFF" size={18} />}
-          onPress={() => invoke(onNext)}
-        />
-        {onHome && (
-          <Button
-            label="Home"
-            variant="neutral"
-            glow={false}
-            onPress={() => invoke(onHome)}
-          />
-        )}
       </View>
     </View>
   );
 }
-const styles = StyleSheet.create({
-  root: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 45,
-    backgroundColor: theme.bg.base,
-  },
-  scroll: {flex: 1},
-  content: {
-    paddingHorizontal: 16,
-    paddingVertical: 24,
-    width: '100%',
-    maxWidth: 440,
-    alignSelf: 'center',
-  },
-  title: {...typography.ui(24), textAlign: 'center'},
-  subtitle: {
-    ...typography.body(13),
-    textAlign: 'center',
-    marginTop: 6,
-    marginBottom: 20,
-  },
-  summary: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: theme.bg.border,
-    borderRadius: 24,
-    backgroundColor: theme.bg.panel,
-    shadowColor: theme.brand.tagline,
-    shadowOpacity: 0.06,
-    shadowOffset: {width: 0, height: 4},
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  stat: {flex: 1, minWidth: 76, gap: 6},
-  label: {...typography.body(13)},
-  value: {...typography.ui(22)},
-  gain: {
-    ...typography.body(13),
-    color: theme.brand.tagline,
-    backgroundColor: theme.pastel.mint,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    overflow: 'hidden',
-    textAlign: 'center',
-    marginTop: 12,
-  },
-  table: {marginTop: 20, gap: 8},
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: 72,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: theme.bg.border,
-    borderRadius: 22,
-    backgroundColor: theme.bg.panel,
-    shadowColor: theme.brand.tagline,
-    shadowOpacity: 0.04,
-    shadowOffset: {width: 0, height: 3},
-    shadowRadius: 8,
-    elevation: 1,
-  },
-  player: {backgroundColor: '#DFFAFF', borderColor: '#58D9F5'},
-  rankBadge: {
-    minWidth: 30,
-    minHeight: 30,
-    borderRadius: 15,
-    padding: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rank: {...typography.ui(13)},
-  name: {...typography.body(15), color: theme.text.primary, flex: 1},
-  playerName: {...typography.ui(15)},
-  points: {...typography.ui(14), flexShrink: 0, textAlign: 'right'},
-  footer: {
-    flexShrink: 0,
-    padding: 16,
-    gap: 10,
-    width: '100%',
-    maxWidth: 440,
-    alignSelf: 'center',
-    backgroundColor: 'transparent',
-  },
+const s = StyleSheet.create({
+  root: {...StyleSheet.absoluteFillObject, zIndex: 45, backgroundColor: '#eeffff'},
+  content: {gap: 9, paddingBottom: 14, paddingHorizontal: 3},
+  league: {fontSize: 16, textAlign: 'center', color: '#00256c', paddingVertical: 6},
+  summary: {paddingHorizontal: 14, paddingVertical: 12, gap: 10, marginBottom: 6},
+  identity: {gap: 12},
+  name: {fontSize: 23, flexShrink: 1},
+  stats: {backgroundColor: '#e9f6ff', paddingVertical: 7, borderRadius: 16},
+  stat: {flex: 1, alignItems: 'center'},
+  small: {color: '#345987', fontSize: 13},
+  value: {fontSize: 20},
+  row: {minHeight: 59, paddingHorizontal: 12, borderRadius: 18, gap: 9},
+  player: {backgroundColor: '#fff8d6', borderColor: '#ffbd11', borderWidth: 2},
+  rank: {width: 25, textAlign: 'center', fontSize: 16},
+  handle: {flex: 1, fontSize: 16},
+  active: {color: blue},
+  points: {fontSize: 14},
+  footer: {paddingTop: 8, paddingBottom: 15},
+  home: {minHeight: 44},
 });
