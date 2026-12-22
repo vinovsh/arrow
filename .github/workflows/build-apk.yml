@@ -141,6 +141,11 @@ jobs:
           adb shell input keyevent 82
           adb install -r ArrowEscape-3.3.0-test.apk
           adb logcat -c
+          mkdir -p checks
+          adb logcat -v threadtime -s AndroidRuntime ReactNativeJS ReactNative ActivityManager libc OpenGLRenderer HWUI AdrenoGLES SwiftShader > checks/device.log &
+          logger=$!
+          trap 'kill "$logger" 2>/dev/null || true' EXIT
+          adb shell settings put global animator_duration_scale 0
           adb shell am start -W -n com.arrowescape/.MainActivity
           python3 tools/androidSmoke.py
       - name: Save Android evidence
@@ -148,7 +153,10 @@ jobs:
         run: |
           mkdir -p checks
           timeout 10s adb logcat -d -s ReactNativeJS AndroidRuntime > checks/launch.log || true
-          tail -80 emulator.log || true
+          adb devices -l
+          free -h
+          tail -25 checks/device.log || true
+          tail -20 emulator.log || true
           tail -50 checks/launch.log
           timeout 8s adb emu kill || true
       - uses: actions/upload-artifact@v4
