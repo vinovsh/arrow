@@ -120,8 +120,25 @@ def jump(screen, level):
 
 time.sleep(.55)
 (out / 'launch.png').write_bytes(adb('exec-out', 'screencap', '-p'))
-time.sleep(4)
-home = dump('home')
+time.sleep(.62)
+(out / 'splash.png').write_bytes(adb('exec-out', 'screencap', '-p'))
+time.sleep(3)
+
+# Check the Android accessibility preference as well as the in-game switch.
+# The mascot settles when animations are disabled by the system.
+def menu(name):
+    try:
+        adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '0')
+        adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '0')
+        time.sleep(.6)
+        return dump(name)
+    finally:
+        adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '1')
+        adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '1')
+        time.sleep(.4)
+
+
+home = menu('home')
 press(home, 'Player profile, SkyDash, Bird')
 profile = dump('profile')
 for animal in ('Bird', 'Fox', 'Panda', 'Bunny', 'Lion', 'Dragon', 'Cat', 'Owl'):
@@ -145,7 +162,7 @@ time.sleep(.4)
 profile = dump('edited')
 assert name_input(profile).get('text') == 'Orbit'
 press(profile, 'Save Profile')
-home = dump('named')
+home = menu('named')
 find(home, 'Player profile, Orbit, Dragon')
 press(home, 'Leaderboard')
 league = dump('league')
@@ -305,7 +322,7 @@ press(panned, 'Reset zoom')
 screen = dump('fitted-heart')
 find(screen, 'Zoom in')
 press(screen, 'Home')
-home = dump('continue-6')
+home = menu('continue-6')
 find(home, 'Level 6')
 press(home, 'Levels')
 picker = dump('five-cleared')
@@ -314,7 +331,7 @@ find(picker, 'Level 7, locked')
 adb('shell', 'am', 'force-stop', 'com.arrowescape')
 adb('shell', 'am', 'start', '-W', '-n', 'com.arrowescape/.MainActivity')
 time.sleep(4)
-home = dump('restored-profile')
+home = menu('restored-profile')
 find(home, 'Player profile, Orbit, Dragon')
 find(home, 'Level 6')
 press(home, 'Continue')
@@ -352,7 +369,7 @@ try:
     time.sleep(1.5)
     adb('shell', 'am', 'start', '-W', '-n', 'com.arrowescape/.MainActivity')
     time.sleep(4)
-    home = dump('compact-home')
+    home = menu('compact-home')
     press(home, 'Continue')
     time.sleep(1)
     compact = dump('compact')
