@@ -1,5 +1,15 @@
 # Arrow Escape · development checkpoint
 
+## Android 3.3.0 test build
+
+[Revision dc1ef38d](https://github.com/vinovsh/arrow/commit/dc1ef38da6328546eff03e72d2128b9e6ba1bfb9) produced the [signed APK](https://github.com/vinovsh/arrow/actions/runs/51077255753/job/157712807268). The Android 14 test used the same `ArrowEscape-3.3.0-test.apk` (63,182,204 bytes, SHA-256 `0496c987e81d594a2e4538d0a059f8bc35297bb6efdaddddff5791ae356b392b`). Version code 6 uses the 3.2 test certificate and sample rewarded ads. Install over 3.2 to keep local progress.
+
+- The new splash leads to Home. Tap SkyDash to edit the default name and choose from eight included avatars. Home and the offline leaderboard use the saved profile. The APK has no camera or photo library permissions.
+- Level tiles show stars and locks without puzzle previews. Finishing a board unlocks the next one. All 4,000 packaged layouts and 13 audio files matched the approved content. See [campaign notes](tools/CAMPAIGN_4000.md) for migration and replay behavior.
+- [Checks](https://github.com/vinovsh/arrow/actions/runs/51080514563/job/157724125600) passed TypeScript, lint, 230 tests across 25 suites, 80,000 randomized solves and 6,413,309 tap checks.
+- The [Android 14 run](https://github.com/vinovsh/arrow/actions/runs/51080514563/job/157724127208) saved Orbit with the Dragon avatar, checked the ranking and blocked skips, cleared five boards, verified stars and restored the profile and level 6 after a cold restart. At 720 × 1440, 25 rapid exits registered without unintended collisions.
+- SwiftShader disconnected during screen capture. The repeat run passed with Mesa Lavapipe. Its first rapid solve had a 200 ms median frame time under software rendering. Verify frame pacing, audio, haptics and rewarded ad playback on physical hardware before release.
+
 ## Android 3.2.0 test build
 
 [Revision fd5be557](https://github.com/vinovsh/arrow/commit/fd5be5573117f888a653640f765208e7efd1c643) and the [successful build, checks and Android 14 run](https://github.com/vinovsh/arrow/actions/runs/51027354256) produced `ArrowEscape-3.2.0-test.apk` (67,349,916 bytes, SHA-256 `e5cf4ac9dbae9268d1a97a329e6b64a46587d2e0ae57519561e6643df31b957c`). Version code 5 uses the 3.1 test signing certificate, sample ads and the same three ABIs. Keep the existing install for in-place updates.
