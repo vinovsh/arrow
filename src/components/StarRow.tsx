@@ -2,6 +2,7 @@ import React, {useEffect} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import Animated, {
   Easing,
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -18,6 +19,7 @@ interface Props {
   animate?: boolean;
   /** Delay before the first star lands, so it can be slotted into the win timeline. */
   startDelayMs?: number;
+  silent?: boolean;
 }
 
 const STAR_STAGGER_MS = 130;
@@ -27,12 +29,14 @@ export function StarRow({
   size = 28,
   animate = false,
   startDelayMs = 0,
+  silent = false,
 }: Props): React.JSX.Element {
   return (
     <View style={styles.row}>
       {[0, 1, 2].map(index => (
         <Star
           key={index}
+          silent={silent}
           filled={index < stars}
           size={size}
           animate={animate && index < stars}
@@ -50,7 +54,9 @@ function Star({
   animate,
   delayMs,
   pitchIndex,
+  silent,
 }: {
+  silent: boolean;
   filled: boolean;
   size: number;
   animate: boolean;
@@ -61,6 +67,7 @@ function Star({
 
   useEffect(() => {
     if (!animate) {
+      scale.value = 1;
       return;
     }
     scale.value = withDelay(
@@ -70,9 +77,9 @@ function Star({
         withTiming(1, {duration: 120}),
       ),
     );
-    const timer = setTimeout(() => Audio.playStar(pitchIndex), delayMs);
-    return () => clearTimeout(timer);
-  }, [animate, delayMs, pitchIndex, scale]);
+    const timer = silent ? undefined : setTimeout(() => Audio.playStar(pitchIndex), delayMs);
+    return () => { clearTimeout(timer); cancelAnimation(scale); };
+  }, [animate, delayMs, pitchIndex, scale, silent]);
 
   const style = useAnimatedStyle(() => ({transform: [{scale: scale.value}]}));
 

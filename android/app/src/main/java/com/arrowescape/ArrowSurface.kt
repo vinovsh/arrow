@@ -1,5 +1,6 @@
 package com.arrowescape
 
+import android.app.ActivityManager
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -54,6 +55,22 @@ private class Rope(token: String) {
     y = ys[length]
     dx = x - xs[length - 1]
     dy = y - ys[length - 1]
+  }
+
+  // Follow only the visible prefix. Emit the tip once the line reaches its head.
+  fun reveal(body: Path, tip: Path, amount: Float) {
+    if (amount <= 0f) return
+    if (amount >= 1f) { trace(body, tip, 0f, false); return }
+    val end = min(amount * length, length - .0001f)
+    body.moveTo(xs[0], ys[0])
+    for (i in turns) {
+      if (i >= end) break
+      val r = min(.11f, (end - i) * .5f)
+      body.lineTo(xs[i] + (xs[i-1]-xs[i]) * r, ys[i] + (ys[i-1]-ys[i]) * r)
+      body.quadTo(xs[i], ys[i], xs[i] + (xs[i+1]-xs[i]) * r, ys[i] + (ys[i+1]-ys[i]) * r)
+    }
+    val n = min(length - 1, end.toInt())
+    body.lineTo(xs[n] + (xs[n+1]-xs[n]) * (end-n), ys[n] + (ys[n+1]-ys[n]) * (end-n))
   }
 
   fun trace(body: Path, tip: Path, slide: Float, mini: Boolean) {
@@ -116,6 +133,25 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
   private var offsetY = 0f
   private var leftEdge = 0f
   private var topEdge = 0f
+  private var intro = -1L
+  private var framing = 1f
+  private var spark = 0
+  private var celebrating = false
+  private var finishing = false
+  private var effects: BoardEffects? = null
+
+  private fun burst(now: Long, x: Float, y: Float, power: Int) {
+    if (effects == null) {
+      val lite = react.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
+      effects = BoardEffects(density, lite)
+    }
+    effects?.burst(now, x, y, power)
+  }
+
+  private fun endIntro() {
+    intro = -1L
+    framing = 1f
+  }
 
   fun applyScene(data: JSONObject) {
     val next = data.getInt("session")
@@ -128,6 +164,11 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
       cancelTouch()
       session = next
       small = data.optBoolean("mini")
+      endIntro()
+      if (!small && motion && data.optBoolean("intro")) intro = 0L
+      finishing = false
+      celebrating = false
+      effects?.clear()
       columns = data.getInt("w")
       rows = data.getInt("h")
       pieces = data.getString("code").split('.').map { Rope(it) }
@@ -155,11 +196,25 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
       updateTransform()
     }
     lastViewport = viewport
+    if (!data.optBoolean("intro") || !motion) endIntro()
     if (!motion) {
+      effects?.clear()
       flights.clear()
       bounce = null
     }
     night = data.optBoolean("night")
+    val cue = data.optInt("spark")
+    val power = data.optInt("power")
+    if (motion && !changed && cue != spark && power in 1..5) {
+      pieces.getOrNull(data.optInt("arrow", -1))?.let { p ->
+        burst(now, (leftEdge + scale * p.x).coerceIn(0f, width.toFloat()),
+          (topEdge + scale * p.y).coerceIn(0f, height.toFloat()), power)
+      }
+    }
+    spark = cue
+    val win = data.optBoolean("celebrating")
+    if (motion && win && !celebrating) burst(now, width / 2f, height / 2f, 6)
+    celebrating = win
     var redrawPaths = changed
     val gone = data.optJSONArray("gone")
     if (gone != null) {
@@ -176,10 +231,14 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
             else -> topEdge / scale + p.y
           }
           val travel = p.length + max(edge + 1f, 1f)
-          flights.add(Flight(p, now, travel, (161f + travel * 5.25f).coerceIn(235f, 470f)))
+          flights.add(Flight(p, now, travel, (224f + travel * 7.25f).coerceIn(335f, 650f)))
         }
         removed[index] = true
       }
+    }
+    if (!changed && redrawPaths && gone?.length() == pieces.size) {
+      effects?.clear()
+      finishing = true
     }
     val previous = blocked
     val previousFocus = selected
@@ -252,6 +311,35 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
     paintPair(c, movingBody, movingTip, ink, weight)
   }
 
+  private fun drawIntro(c: Canvas, now: Long, ink: Int, weight: Float): Boolean {
+    if (intro < 0L) return false
+    if (intro == 0L) intro = now
+    val ms = (now - intro).toFloat()
+    if (ms >= 1020f) { endIntro(); return false }
+    val frame = (ms / 1020f).coerceIn(0f, 1f)
+    framing = 1f + .061f * cos(frame * 5.25f) * (1f - frame)
+    c.save()
+    c.scale(framing, framing, width / 2f, height / 2f)
+    c.translate(leftEdge, topEdge)
+    c.scale(scale, scale)
+    if (ms < 535f) {
+      movingBody.rewind()
+      movingTip.rewind()
+      for (i in pieces.indices) {
+        val p = pieces[i]
+        val delay = (i * 23 % 85)
+        val t = ((ms - delay) / min(450f, 190f + p.length * 17f)).coerceIn(0f, 1f)
+        p.reveal(movingBody, movingTip, t * (1.55f - .55f * t))
+      }
+      paintPair(c, movingBody, movingTip, ink, weight)
+    } else {
+      paintPair(c, bodies, heads, ink, weight)
+    }
+    c.restore()
+    postInvalidateOnAnimation()
+    return true
+  }
+
   override fun onDraw(canvas: Canvas) {
     super.onDraw(canvas)
     if (pieces.isEmpty()) return
@@ -259,6 +347,7 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
     val weight = if (small) .227f else (1.69f * density / scale).coerceIn(.187f, .207f)
     val ink = if (night) 0xffe7efff.toInt() else 0xff031339.toInt()
     val blue = if (night) 0xff60caff.toInt() else BLUE
+    if (drawIntro(canvas, now, ink, weight)) return
     canvas.save()
     // Keep guides and exiting tails inside the play area even if the parent opts out of clipping.
     canvas.clipRect(0, 0, width, height)
@@ -273,12 +362,20 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
     paintPair(canvas, bodies, heads, ink, weight)
     if (blocked >= 0 && blocked != selected && !removed[blocked]) {
       var slide = 0f
+      canvas.save()
       bounce?.let {
         val t = (now - it.start) / it.duration
         if (t >= 1) bounce = null
-        else slide = it.travel * if (t < .42f) sin(1.570796f * t / .42f) else ((1 - t) / .58f).pow(2)
+        else {
+          slide = it.travel * if (t < .42f) sin(1.570796f * t / .42f) else ((1 - t) / .58f).pow(2)
+          val p = pieces[blocked]
+          val shake = .115f * sin(t * 23f) * (1 - t)
+          canvas.translate(p.dy * shake, -p.dx * shake)
+          paintOne(canvas, p, 0x3dff753d, weight + .39f, slide)
+        }
       }
       paintOne(canvas, pieces[blocked], RED, weight, slide)
+      canvas.restore()
     } else {
       bounce = null
     }
@@ -303,16 +400,27 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
       val a = flights[i]
       val t = (now - a.start) / a.duration
       if (t >= 1f) flights.removeAt(i)
-      else paintOne(canvas, a.rope, blue, weight, a.travel * (.81f * t + .19f * t * t))
+      else {
+        val slide = a.travel * (.81f * t + .19f * t * t)
+        if (t < .48f) paintOne(canvas, a.rope, 0x30198aff, weight + .28f * (1 - t / .48f), slide)
+        paintOne(canvas, a.rope, blue, weight, slide)
+      }
     }
     canvas.restore()
-    if (flights.isNotEmpty() || bounce != null) postInvalidateOnAnimation()
+    if (finishing && flights.isEmpty()) {
+      finishing = false
+      emit("settled")
+    }
+    val burstActive = effects?.draw(canvas, now, width, height) == true
+    if (flights.isNotEmpty() || bounce != null || burstActive) postInvalidateOnAnimation()
   }
 
   private var pressed = false
   private var multiple = false
   private var downX = 0f
   private var downY = 0f
+  private var rawX = 0f
+  private var rawY = 0f
   private var startX = 0f
   private var startY = 0f
   private var startZoom = 1f
@@ -345,6 +453,10 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
 
   override fun onDetachedFromWindow() {
     cancelTouch()
+    effects?.clear()
+    flights.clear()
+    bounce = null
+    endIntro()
     super.onDetachedFromWindow()
   }
 
@@ -354,8 +466,12 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
       MotionEvent.ACTION_DOWN -> {
         cancelTouch()
         parent?.requestDisallowInterceptTouchEvent(true)
-        downX = e.x
-        downY = e.y
+        // A tap during the entrance immediately plays in the visible coordinate system.
+        downX = width / 2f + (e.x - width / 2f) / framing
+        downY = height / 2f + (e.y - height / 2f) / framing
+        if (intro >= 0L) { endIntro(); invalidate() }
+        rawX = e.x
+        rawY = e.y
         startX = offsetX
         startY = offsetY
         pressed = true
@@ -382,17 +498,17 @@ class ArrowSurface(private val react: ThemedReactContext) : View(react) {
           updateTransform()
           if (wasZoomed != (zoom > 1.001f)) emit("zoom")
           invalidate()
-        } else if (!multiple && hypot(e.x - downX, e.y - downY) > 7f * density) {
+        } else if (!multiple && hypot(e.x - rawX, e.y - rawY) > 7f * density) {
           removeCallbacks(held)
           pressed = false
-          offsetX = startX + e.x - downX
-          offsetY = startY + e.y - downY
+          offsetX = startX + e.x - rawX
+          offsetY = startY + e.y - rawY
           updateTransform()
           invalidate()
         }
       }
       MotionEvent.ACTION_UP -> {
-        if (pressed && !multiple && hypot(e.x - downX, e.y - downY) < 9f * density) emit("tap")
+        if (pressed && !multiple && hypot(e.x - rawX, e.y - rawY) < 9f * density) emit("tap")
         cancelTouch()
       }
       MotionEvent.ACTION_CANCEL -> cancelTouch()

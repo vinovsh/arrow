@@ -1,10 +1,11 @@
 import React from 'react';
-import {StyleSheet, useWindowDimensions, View} from 'react-native';
+import {Animated, StyleSheet, useWindowDimensions, View} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {SaveStore} from '../storage/SaveStore';
 import {labels, TOTAL} from './catalog';
 import {IconButton, Label, scene, shared, Surface, Tap} from './Controls';
 import {Icon} from './Icon';
+import {Finale, ReactionBar, useIntro} from './ReactionView';
 import type {Session} from './Session';
 
 const colors = ['#69b7ff', '#227ff5'];
@@ -12,6 +13,8 @@ const colors = ['#69b7ff', '#227ff5'];
 export function Play({game}: {game: Session}): React.JSX.Element {
   const {width, height} = useWindowDimensions();
   const small = height < 675;
+  const opacity = useIntro(game.intro && game.motion, game.serial);
+  const {cue, result, combo} = game.reactions;
   const night = SaveStore.data.nightBoard;
   const heartSize = Math.max(23, Math.min(31, width * .076));
   const arrowCount = game.left + (game.left === 1 ? ' arrow remaining' : ' arrows remaining');
@@ -35,7 +38,7 @@ export function Play({game}: {game: Session}): React.JSX.Element {
             </Tap>
             <IconButton icon="settings" label="Settings" size={25} onPress={() => game.open('options')} color={accent} />
           </View>
-          <View style={[shared.row, styles.status]}>
+          <Animated.View style={[shared.row, styles.status, {opacity}]}>
             <View style={[styles.side, styles.left]}>
               <View accessible accessibilityLabel={arrowCount} accessibilityLiveRegion="polite" style={tag}>
                 <Icon name="arrow" size={16} color={night ? '#eef6ff' : '#505e73'} />
@@ -52,19 +55,16 @@ export function Play({game}: {game: Session}): React.JSX.Element {
                 <Label maxFontSizeMultiplier={1.1} style={tagText}>{labels[game.board.grid[2]]}</Label>
               </View>
             </View>
-          </View>
+          </Animated.View>
         </View>
+        <ReactionBar cue={cue} combo={game.left ? combo : 0} companion={game.companion} motion={game.motion}
+          night={night} message={game.panel === 'play' ? game.message : ''} />
         <View style={styles.stage}>
           <Surface style={shared.full} scene={scene(game, night)} accessible
             accessibilityLabel={'Puzzle board, level ' + game.id + ', ' + game.board.grid[3]}
             accessibilityHint="Tap a clear arrow, hold to inspect, or pinch to zoom." />
-          {game.message !== '' && (
-            <View pointerEvents="none" style={styles.toast}>
-              <Label style={styles.message} accessibilityLiveRegion="polite">{game.message}</Label>
-            </View>
-          )}
         </View>
-        <View style={[styles.tools, small && styles.smallTools]}>
+        <Animated.View style={[styles.tools, small && styles.smallTools, {opacity}]}>
           <Tap style={[styles.tool, compact]} onPress={() => game.reveal()}
             accessibilityLabel={'Hint, ' + count + ' left'} disabled={!game.playable}>
             <Icon name="bulb" size={icon} />
@@ -79,7 +79,7 @@ export function Play({game}: {game: Session}): React.JSX.Element {
           <IconButton icon={game.zoomed ? 'fit' : 'magnify'} label={game.zoomed ? 'Reset zoom' : 'Zoom in'}
             size={21} style={styles.fit} color="#2769af" disabled={!game.playable}
             onPress={() => game.setZoom(!game.zoomed)} />
-        </View>
+        </Animated.View>
       </View>
       <View style={[shared.row, styles.bottom, small && styles.smallBottom]}>
         <IconButton label="Previous level" icon="back" color={night ? accent : '#4c6a92'} size={22}
@@ -91,6 +91,7 @@ export function Play({game}: {game: Session}): React.JSX.Element {
         <IconButton label="Next level" icon="chev" color={night ? accent : '#4c6a92'} size={22}
           disabled={game.id === TOTAL || !game.playable} onPress={() => { void game.enter(game.id + 1); }} />
       </View>
+      {game.celebrating && game.motion && result && <Finale title={result.title} companion={game.companion} />}
     </View>
   );
 }
@@ -134,11 +135,6 @@ const styles = StyleSheet.create({
   },
   badgeText: {fontSize: 13, color: '#fff'},
   fit: {position: 'absolute', right: 16, backgroundColor: '#f0f5fb'},
-  toast: {
-    position: 'absolute', bottom: 13, alignSelf: 'center', paddingVertical: 9, paddingHorizontal: 17,
-    borderRadius: 24, backgroundColor: '#13284a', maxWidth: '92%', elevation: 6,
-  },
-  message: {color: '#fff', fontSize: 14, textAlign: 'center'},
   bottom: {alignSelf: 'center', width: '100%', maxWidth: 510, paddingHorizontal: 18, paddingVertical: 7},
   smallBottom: {paddingVertical: 3},
   catalog: {minWidth: 146, minHeight: 44, gap: 10, flexDirection: 'row'},

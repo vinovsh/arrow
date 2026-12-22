@@ -15,12 +15,14 @@ export const Surface = requireNativeComponent<ViewProps & {scene: string}>('Arro
 export function scene(game: Session, night: boolean) {
   const [w, h, , , code] = game.board.grid;
   const {gone, bad} = game.run;
+  const cue = game.reactions.cue;
   const focus = game.inspect >= 0 ? game.inspect : game.run.focus;
   const distance = focus < 0 ? 0 : obstacle(game.board.paths[focus], new Set(gone));
   return JSON.stringify({
     w, h, code, night, gone, bad, focus, distance, session: game.serial,
     bump: game.bump, stop: game.stop, motion: game.motion,
-    viewport: game.viewport, zoomed: game.zoomed,
+    viewport: game.viewport, zoomed: game.zoomed, intro: game.intro,
+    spark: cue?.key, power: cue?.intensity, arrow: cue?.arrow, celebrating: game.celebrating,
   });
 }
 

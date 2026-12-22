@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {AccessibilityInfo, DeviceEventEmitter} from 'react-native';
+import {AccessibilityInfo, AppState, DeviceEventEmitter} from 'react-native';
+import {GameReactionManager} from './GameReactionManager';
+import type {RunStats} from './GameReactionManager';
 import {Ads} from '../ads/AdService';
 import {Audio} from '../audio/AudioService';
 import {Haptics} from '../haptics/HapticService';
@@ -13,10 +15,12 @@ const valid = (id: number) => Number.isInteger(id) && id >= 1 && id <= TOTAL;
 // Keep scores and preferences on upgrade. Older path IDs refer to different arrows.
 const start = (id: number) => ROOT + 'attempt/dense/' + id;
 type Panel = 'play' | 'levels' | 'options' | 'restart' | 'won' | 'failed' | 'hint' | 'rank';
-export type Option = 'musicEnabled' | 'soundEnabled' | 'vibrationEnabled' | 'nightBoard' | 'motion';
+export type Option = 'musicEnabled' | 'soundEnabled' | 'vibrationEnabled' | 'nightBoard' | 'motion' | 'companion' | 'celebrations';
+type Saved = Attempt & {stats?: RunStats};
+type Settings = {last: number; motion: boolean; companion: boolean; celebrations: boolean};
 
 interface Input {
-  action: 'hold' | 'tap' | 'zoom';
+  action: 'hold' | 'tap' | 'zoom' | 'settled';
   session: number;
   x: number;
   y: number;
@@ -43,7 +47,15 @@ export class Session {
   records = new Map<number, number>();
   score = 0;
   panel: Panel = 'play';
-  motion = true;
+  readonly reactions = new GameReactionManager();
+  companion = true;
+  celebrations = true;
+  celebrating = false;
+  intro = false;
+  private animate = true;
+  private reduced = false;
+  private active = true;
+  get motion() { return this.animate && !this.reduced; }
   ruler = false;
   inspect = -1;
   viewport = 0;
@@ -59,7 +71,7 @@ export class Session {
   private messageTimer?: ReturnType<typeof setTimeout>;
   private debounceUntil = 0;
   private request = 0;
-  private pending = new Map<number, Attempt>();
+  private pending = new Map<number, Saved>();
   private disposed = false;
   private loading = false;
 
@@ -67,7 +79,7 @@ export class Session {
     return this.board.paths.length - this.run.gone.length;
   }
   get playable() {
-    return this.ready && this.panel === 'play' && !this.loading && !this.busy && this.left > 0 && this.run.hearts > 0;
+    return this.ready && this.active && this.panel === 'play' && !this.loading && !this.busy && this.left > 0 && this.run.hearts > 0;
   }
   get canReward() {
     return this.id >= 6 && Ads.enabled;
@@ -85,21 +97,52 @@ export class Session {
 
   connect() {
     this.disposed = false;
+    this.active = AppState.currentState !== 'background';
     const sub = DeviceEventEmitter.addListener('ArrowSurfaceInput', this.input);
+    const state = AppState.addEventListener('change', status => this.visibility(status === 'active'));
+    const motion = AccessibilityInfo.addEventListener('reduceMotionChanged', flag => {
+      this.reduced = flag;
+      if (flag) this.intro = false;
+      this.redraw();
+    });
     return () => {
       this.disposed = true;
       sub.remove();
+      state?.remove();
+      motion?.remove();
+      this.reactions.pause();
       this.request++;
       clearTimeout(this.finishTimer);
       clearTimeout(this.messageTimer);
       Audio.stopMusic();
+      Audio.duckMusic(false);
     };
+  }
+
+  private visibility(active: boolean) {
+    if (this.disposed || this.active === active) return;
+    this.active = active;
+    if (!this.ready) return;
+    if (!active) {
+      this.intro = false;
+      this.reactions.pause();
+      clearTimeout(this.finishTimer);
+      this.celebrating = false;
+      if (this.panel === 'play' && this.left && this.run.hearts) this.saveRun();
+    } else if (this.panel === 'play') {
+      if (this.playable) this.reactions.resume();
+      else if (!this.left || !this.run.hearts) {
+        this.panel = this.left ? 'failed' : 'won';
+        Audio.duckMusic(false);
+      }
+    }
+    this.redraw();
   }
 
   async load() {
     const [settings, meta, records, reduced] = await Promise.all([
       SaveStore.load(),
-      read<{last: number; motion: boolean}>(ROOT + 'settings'),
+      read<Settings>(ROOT + 'settings'),
       read<Record<string, number>>(ROOT + 'scores'),
       AccessibilityInfo.isReduceMotionEnabled().catch(() => false),
     ]);
@@ -114,7 +157,10 @@ export class Session {
         this.score += points;
       }
     }
-    this.motion = typeof meta?.motion === 'boolean' ? meta.motion : !reduced;
+    this.reduced = reduced;
+    this.animate = meta?.motion !== false;
+    this.companion = meta?.companion !== false;
+    this.celebrations = typeof meta?.celebrations === 'boolean' ? meta.celebrations : settings.soundEnabled;
     await this.enter(meta && valid(meta.last) ? meta.last : 1);
     if (!this.disposed) {
       Audio.preload().then(() => {
@@ -136,10 +182,12 @@ export class Session {
     });
   }
   private saveMeta() {
-    this.persist(ROOT + 'settings', {last: this.id, motion: this.motion});
+    this.persist(ROOT + 'settings', {
+      last: this.id, motion: this.animate, companion: this.companion, celebrations: this.celebrations,
+    });
   }
   private saveRun() {
-    const run = this.left && this.run.hearts ? this.run : null;
+    const run = this.left && this.run.hearts ? {...this.run, stats: this.reactions.save()} : null;
     this.pending.set(this.id, run ?? fresh());
     this.persist(start(this.id), run);
   }
@@ -152,9 +200,35 @@ export class Session {
       this.score += points - previous;
       this.persist(ROOT + 'scores', Object.fromEntries(this.records));
     }
+    this.reactions.finish(previous, points, this.records.size);
   }
+  // Native completion is emitted after the last moving tail leaves the surface.
+  // The timeout covers view loss or a dropped bridge event.
+  private celebrate() {
+    if (this.disposed || !this.active || this.left || this.celebrating || this.panel !== 'play') return;
+    clearTimeout(this.finishTimer);
+    this.celebrating = true;
+    if (this.celebrations) {
+      Audio.duckMusic(true);
+      Audio.playCelebration('level_complete');
+    }
+    Haptics.medium();
+    this.redraw();
+    this.finishTimer = setTimeout(() => {
+      this.celebrating = false;
+      this.panel = 'won';
+      this.redraw();
+      const result = this.reactions.result;
+      if (this.celebrations && result && (result.best || result.badges.length)) {
+        Audio.playCelebration('reward');
+      }
+      Audio.duckMusic(false);
+    }, this.motion ? 1120 : 80);
+  }
+
   private notify(message: string, duration = 1500) {
     clearTimeout(this.messageTimer);
+    if (message) this.reactions.cue = null;
     this.message = message;
     if (message && duration) {
       this.messageTimer = setTimeout(() => {
@@ -168,17 +242,26 @@ export class Session {
     if (this.busy || !valid(id)) {
       return;
     }
+    if (this.playable && this.ready) {
+      this.reactions.pause();
+      if (!restart && (this.run.gone.length || this.run.hearts < 3 || this.run.hintsUsed)) this.saveRun();
+    }
     const token = ++this.request;
     this.loading = true;
     clearTimeout(this.finishTimer);
     const board = decode(layout(id));
-    const raw = restart ? null : this.pending.get(id) ?? await read<Attempt>(start(id));
+    const raw = restart ? null : this.pending.get(id) ?? await read<Saved>(start(id));
     if (this.request !== token || this.disposed) {
       return;
     }
     this.id = id;
     this.board = board;
     this.run = restore(board, raw);
+    const validStats = raw && raw.gone?.length === this.run.gone.length && raw.hearts === this.run.hearts;
+    this.reactions.reset(id, board.paths.length, this.run, validStats ? raw?.stats : undefined);
+    if (this.active) this.reactions.resume();
+    this.intro = this.motion && !this.run.gone.length && !this.run.hintsUsed && this.run.hearts === 3;
+    this.celebrating = false;
     this.serial++;
     this.debounceUntil = 0;
     this.inspect = -1;
@@ -206,7 +289,13 @@ export class Session {
       // These screens unmount the surface and its native viewport.
       this.zoomed = false;
     }
+    this.intro = false;
+    if (this.panel === 'play') {
+      this.reactions.pause();
+      if (this.run.gone.length || this.run.hintsUsed || this.run.hearts < 3) this.saveRun();
+    }
     this.panel = panel;
+    if (this.playable) this.reactions.resume();
     this.redraw();
   }
   close = () => {
@@ -240,8 +329,13 @@ export class Session {
     return true;
   };
   toggle(key: Option) {
-    if (key === 'motion') {
-      this.motion = !this.motion;
+    if (key === 'motion' || key === 'companion' || key === 'celebrations') {
+      if (key === 'motion') {
+        if (this.reduced) this.notify('Animations are disabled by Android.');
+        else this.animate = !this.animate;
+      } else {
+        this[key] = !this[key];
+      }
       this.saveMeta();
     } else {
       SaveStore.update({[key]: !SaveStore.data[key]});
@@ -251,6 +345,7 @@ export class Session {
     this.redraw();
   }
   setZoom(zoomed: boolean) {
+    this.intro = false;
     this.viewport++;
     this.zoomed = zoomed;
     this.redraw();
@@ -260,15 +355,20 @@ export class Session {
       return;
     }
     this.inspect = -1;
+    this.intro = false;
     this.ruler = !this.ruler;
     this.notify(this.ruler ? 'Tap an arrow to check its path' : '', 0);
     this.redraw();
   }
 
   private input = (e: Input) => {
-    if (!this.playable || this.serial !== e.session) {
+    if (this.serial !== e.session) return;
+    if (e.action === 'settled') {
+      this.celebrate();
       return;
     }
+    if (!this.playable) return;
+    this.intro = false;
     if (e.action === 'zoom') {
       this.zoomed = e.zoomed;
       this.redraw();
@@ -302,6 +402,9 @@ export class Session {
       this.bump++;
       this.debounceUntil = Date.now() + Math.min(435, Math.max(270, 250 + stop * 13));
     }
+    const cue = this.reactions.committed(this.run, id);
+    if (!this.left) this.complete();
+    if (!this.run.hearts) this.reactions.pause();
     this.redraw();
     if (stop) {
       Audio.playBlocked();
@@ -310,16 +413,16 @@ export class Session {
       Audio.playArrowMove(this.board.paths[id].points.length);
       Haptics.light();
     }
-    if (!this.left) {
-      this.complete();
-    }
+    if (this.celebrations && cue?.sound && cue.kind !== 'complete') Audio.playCelebration(cue.sound);
     this.saveRun();
-    if (!this.run.hearts || !this.left) {
+    if (!this.left) {
+      this.finishTimer = setTimeout(() => this.celebrate(), this.motion ? 940 : 10);
+    } else if (!this.run.hearts) {
       this.finishTimer = setTimeout(() => {
-        this.panel = this.left ? 'failed' : 'won';
-        Audio.play(this.left ? 'game_over' : 'level_complete');
+        this.panel = 'failed';
+        Audio.play('game_over');
         this.redraw();
-      }, this.motion ? (this.left ? 450 : 540) : 35);
+      }, this.motion ? 450 : 35);
     }
   };
 
@@ -364,6 +467,7 @@ export class Session {
       } else {
         this.busy = false;
         this.panel = 'play';
+        if (this.active) this.reactions.resume();
         if (life) {
           this.run = {...this.run, hearts: 1, revived: true};
           this.saveRun();

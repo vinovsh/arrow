@@ -1,7 +1,9 @@
-import React from 'react';
-import {Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View} from 'react-native';
+import React, {useEffect, useRef} from 'react';
+import {Animated, Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Svg, {Path} from 'react-native-svg';
+import {StarRow} from '../components/StarRow';
+import {formatTime} from './GameReactionManager';
 import {Confetti} from '../components/Confetti';
 import {SaveStore} from '../storage/SaveStore';
 import {TOTAL} from './catalog';
@@ -10,9 +12,11 @@ import {Icon} from './Icon';
 import type {Option, Session} from './Session';
 
 const options: [Option, string][] = [
-  ['soundEnabled', 'Sound'],
+  ['soundEnabled', 'Game sounds'],
+  ['celebrations', 'Celebration sounds'],
   ['musicEnabled', 'Music'],
-  ['vibrationEnabled', 'Vibration'],
+  ['vibrationEnabled', 'Haptic feedback'],
+  ['companion', 'Mascot reactions'],
   ['motion', 'Animations'],
   ['nightBoard', 'Midnight board'],
 ];
@@ -32,7 +36,7 @@ export function Panel({game}: {game: Session}): React.JSX.Element {
               <Label style={s.title}>Settings</Label>
               <IconButton icon="close" label="Close settings" color="#65758e" style={s.dismiss} onPress={game.close} />
               {options.map(([key, title]) => {
-                const value = key === 'motion' ? game.motion : SaveStore.data[key];
+                const value = key === 'motion' || key === 'companion' || key === 'celebrations' ? game[key] : SaveStore.data[key];
                 return (
                   <Tap accessibilityRole="switch" accessibilityLabel={title} key={key}
                     accessibilityState={{checked: value}} style={s.option} onPress={() => game.toggle(key)}>
@@ -97,22 +101,35 @@ const beams = Array.from({length: 20}, (_, i) => (
 
 export function Victory({game}: {game: Session}): React.JSX.Element {
   const {height, width} = useWindowDimensions();
-  const side = Math.min(246, Math.max(124, height * .28), width * .58);
+  const side = Math.min(190, Math.max(92, height * .205), width * .54);
+  const result = game.reactions.result;
+  const reveal = useRef(new Animated.Value(game.motion ? 0 : 1)).current;
+  useEffect(() => {
+    if (!game.motion) { reveal.setValue(1); return; }
+    const animation = Animated.timing(reveal, {toValue: 1, duration: 290, useNativeDriver: true});
+    animation.start();
+    return () => animation.stop();
+  }, [game.motion, reveal]);
   const next = game.id < TOTAL;
   const browse = () => game.open('levels');
   const stats = [
-    ['Arrows', game.board.paths.length], ['Hearts', game.run.hearts + ' / 3'], ['Hints used', game.run.hintsUsed],
+    ['Time', result ? formatTime(result.elapsed) + (result.timed ? '' : '+') : '—'],
+    ['Moves', result?.moves ?? game.board.paths.length], ['Best combo', result?.longest ?? 0],
   ];
   return (
+    <Animated.View style={[s.win, {opacity: reveal}]}>
     <LinearGradient style={s.win} colors={['#1375ee', '#24b6fb', '#0b66e5']}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">{beams}</Svg>
       </View>
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        <Label style={shared.white}>Level {game.id}</Label>
+        <Label style={shared.white}>Level {game.id}{result?.best ? '  ·  New best score!' : ''}</Label>
         <Label maxFontSizeMultiplier={1.12} style={s.congrats}>
-          {game.records.size === TOTAL ? 'All 4,000 cleared!' : 'Level complete!'}
+          {game.records.size === TOTAL ? 'All 4,000 cleared!' : 'Level Completed!'}
         </Label>
+        {result && <View accessible accessibilityLabel={result.stars + ' of 3 stars'}>
+          <StarRow stars={result.stars} animate={game.motion} size={37} silent />
+        </View>}
         <View style={[s.memory, {width: side, height: side}]}><Miniature id={game.id} /></View>
         <View style={s.results}>
           {stats.map(([name, value], index) => (
@@ -122,6 +139,10 @@ export function Victory({game}: {game: Session}): React.JSX.Element {
             </View>
           ))}
         </View>
+        <Label style={s.secondary}>{game.board.paths.length} arrows  ·  {game.run.hearts}/3 hearts  ·  {game.run.hintsUsed} hints used</Label>
+        {result && result.badges.length > 0 && <View style={s.badges}>
+          {result.badges.map(badge => <View key={badge} style={s.award}><Label style={s.awardText}>{badge}</Label></View>)}
+        </View>}
         <Tap style={s.advance} accessibilityLabel={next ? 'Next level' : 'Browse all levels'}
           onPress={() => next ? void game.enter(game.id + 1) : browse()}>
           <Label style={s.next}>{next ? 'Next level · ' + (game.id + 1) : 'Browse all levels'}</Label>
@@ -131,8 +152,9 @@ export function Victory({game}: {game: Session}): React.JSX.Element {
           <Label style={shared.white}>{next ? 'All levels' : 'Play again'}</Label>
         </Tap>
       </ScrollView>
-      {game.motion && <Confetti count={52} />}
+      {game.motion && <Confetti count={30} />}
     </LinearGradient>
+    </Animated.View>
   );
 }
 
@@ -143,7 +165,7 @@ const s = StyleSheet.create({
   dismiss: {position: 'absolute', top: 13, right: 10},
   title: {fontSize: 24, letterSpacing: -.8, marginBottom: 12, marginTop: 5, textAlign: 'center'},
   option: {
-    flexDirection: 'row', justifyContent: 'space-between', minHeight: 47,
+    flexDirection: 'row', justifyContent: 'space-between', minHeight: 42,
     width: '100%', borderBottomWidth: 1, borderColor: '#e9eff7', paddingHorizontal: 2,
   },
   sub: {fontSize: 15, color: '#566782', lineHeight: 22, textAlign: 'center', marginBottom: 14},
@@ -156,9 +178,13 @@ const s = StyleSheet.create({
   win: {...StyleSheet.absoluteFillObject},
   body: {
     flexGrow: 1, width: '86%', maxWidth: 375, alignSelf: 'center', alignItems: 'center',
-    justifyContent: 'space-evenly', paddingVertical: 24, gap: 11,
+    justifyContent: 'space-evenly', paddingVertical: 16, gap: 7,
   },
-  congrats: {fontSize: 33, letterSpacing: -1, textAlign: 'center', color: '#fff'},
+  secondary: {fontSize: 13, color: '#ffffff', textAlign: 'center'},
+  badges: {flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 5},
+  award: {borderRadius: 12, backgroundColor: '#fff2bd', paddingHorizontal: 10, paddingVertical: 5},
+  awardText: {fontSize: 12, color: '#794b06'},
+  congrats: {fontSize: 30, letterSpacing: -1, textAlign: 'center', color: '#fff'},
   memory: {backgroundColor: 'white', padding: 16, borderRadius: 18, elevation: 7, shadowColor: '#08458d', marginVertical: 9},
   results: {flexDirection: 'row', borderRadius: 18, backgroundColor: '#ffffff24', width: '100%', paddingVertical: 14},
   stat: {flex: 1, gap: 5, alignItems: 'center'},

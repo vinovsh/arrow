@@ -12,6 +12,9 @@ import {SaveStore} from '../storage/SaveStore';
  * a buzz rather than as a run of satisfying taps. So voices are capped at four with
  * oldest-stolen, and any one effect refuses to retrigger inside 45ms.
  */
+export type CelebrationSound = 'combo_three' | 'combo_five' | 'combo_eight' | 'combo_ten'
+  | 'combo_fifteen' | 'glint' | 'halfway' | 'reward' | 'level_complete';
+
 export type SoundName =
   | 'ui_click'
   | 'arrow_move'
@@ -21,11 +24,14 @@ export type SoundName =
   | 'star_2'
   | 'star_3'
   | 'score_tick'
-  | 'level_complete'
+  | CelebrationSound
   | 'life_lost'
   | 'game_over';
 
 const FILES: Record<SoundName, string> = {
+  combo_three: 'combo_three.m4a', combo_five: 'combo_five.m4a', combo_eight: 'combo_eight.m4a',
+  combo_ten: 'combo_ten.m4a', combo_fifteen: 'combo_fifteen.m4a',
+  glint: 'glint.m4a', halfway: 'halfway.m4a', reward: 'reward.m4a',
   ui_click: 'ui_click.m4a',
   arrow_move: 'arrow_move.m4a',
   arrow_blocked: 'arrow_blocked.m4a',
@@ -43,9 +49,9 @@ const MUSIC_FILE = 'ambient_loop.m4a';
 
 export const MAX_VOICES = 4;
 export const MIN_RETRIGGER_MS = 45;
-/** §14 — music sits at −18dB and ducks a further 6dB during the win sequence. */
-const MUSIC_VOLUME = 0.13;
-const MUSIC_DUCKED_VOLUME = 0.065;
+// The new mix sits above the old 0.13 floor and ducks by 6 dB on victory.
+const MUSIC_VOLUME = 0.36;
+const MUSIC_DUCKED_VOLUME = 0.18;
 /** −8dB relative to a move, so blocked reads as information rather than a buzzer. */
 const BLOCKED_VOLUME = 0.4;
 /** UI clicks sit well under the game sounds — about −9dB. */
@@ -62,6 +68,9 @@ class AudioServiceImpl {
   private lastPlayedAt = new Map<SoundName, number>();
   private music: Sound | null = null;
   private ready = false;
+  private foreground = true;
+  private ducked = false;
+  private epoch = 0;
   private loading: Promise<void> | null = null;
   private appState: NativeEventSubscription | null = null;
 
@@ -73,6 +82,7 @@ class AudioServiceImpl {
     // Shared, so a second caller joins the load in progress instead of starting
     // another one and doubling every decoder.
     this.loading ??= (async () => {
+      this.foreground = AppState.currentState !== 'background';
       // react-native-sound maps 'Ambient' to STREAM_NOTIFICATION on Android, which
       // put every effect and the music on the notification volume — silenced in
       // silent mode and not on the media volume the player's keys control. 'Playback'
@@ -93,17 +103,17 @@ class AudioServiceImpl {
 
   private loadOne(name: SoundName): Promise<void> {
     return new Promise(resolve => {
-      // Two instances per effect is enough to overlap without paying for eleven
-      // decoders; the voice cap is what actually bounds concurrency.
+      // Only fast moves need two voices. Share one decoder per less frequent cue.
       const copies: Sound[] = [];
-      let pending = 2;
+      const count = name === 'arrow_move' || name === 'arrow_blocked' ? 2 : 1;
+      let pending = count;
       const done = (): void => {
         if (--pending === 0) {
           this.pool.set(name, copies);
           resolve();
         }
       };
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < count; i++) {
         const sound: Sound = new Sound(
           FILES[name],
           Sound.MAIN_BUNDLE,
@@ -143,8 +153,8 @@ class AudioServiceImpl {
   /**
    * @param rate playback rate, used to pitch-vary `arrow_move` by path length (§9.2).
    */
-  play(name: SoundName, rate = 1, volume = 1): void {
-    if (!SaveStore.data.soundEnabled) {
+  play(name: SoundName, rate = 1, volume = 1, celebration = false): void {
+    if (!this.foreground || (!celebration && !SaveStore.data.soundEnabled)) {
       return;
     }
     const now = Date.now();
@@ -164,7 +174,9 @@ class AudioServiceImpl {
     this.reap(now);
     const sound = copies.find(s => !s.isPlaying()) ?? copies[0];
     this.lastPlayedAt.set(name, now);
+    const epoch = this.epoch;
     sound.stop(() => {
+      if (!this.foreground || epoch !== this.epoch) return;
       sound.setVolume(volume);
       sound.setSpeed(rate);
       sound.play();
@@ -183,7 +195,12 @@ class AudioServiceImpl {
     this.play('arrow_blocked', 1, BLOCKED_VOLUME);
   }
 
-  /** UI button sound; arrows use only the movement whoosh. */
+  // Session checks the separate celebration preference. These can be heard with game sounds off.
+  playCelebration(name: CelebrationSound): void {
+    this.play(name, 1, name === 'level_complete' ? .8 : .55, true);
+  }
+
+  /** UI button click. */
   playClick(): void {
     this.play('ui_click', 1, CLICK_VOLUME);
   }
@@ -193,10 +210,10 @@ class AudioServiceImpl {
   }
 
   startMusic(): void {
-    if (!SaveStore.data.musicEnabled || !this.music || this.music.isPlaying()) {
+    if (!this.foreground || !SaveStore.data.musicEnabled || !this.music || this.music.isPlaying()) {
       return;
     }
-    this.music.setVolume(MUSIC_VOLUME);
+    this.music.setVolume(this.ducked ? MUSIC_DUCKED_VOLUME : MUSIC_VOLUME);
     this.music.play();
   }
 
@@ -208,10 +225,14 @@ class AudioServiceImpl {
   private watchAppState(): void {
     this.appState?.remove();
     this.appState = AppState.addEventListener('change', status => {
-      if (status === 'active') {
+      this.foreground = status === 'active';
+      if (this.foreground) {
         this.startMusic();
-      } else if (this.music?.isPlaying()) {
-        this.music.pause();
+      } else {
+        this.epoch++;
+        this.playing.forEach(voice => voice.sound.stop());
+        this.playing.length = 0;
+        if (this.music?.isPlaying()) this.music.pause();
       }
     });
   }
@@ -222,6 +243,7 @@ class AudioServiceImpl {
 
   /** §14 — ducked 6dB during the completion sequence. */
   duckMusic(ducked: boolean): void {
+    this.ducked = ducked;
     this.music?.setVolume(ducked ? MUSIC_DUCKED_VOLUME : MUSIC_VOLUME);
   }
 
@@ -235,6 +257,9 @@ class AudioServiceImpl {
   }
 
   release(): void {
+    this.epoch++;
+    this.playing.length = 0;
+    this.lastPlayedAt.clear();
     for (const copies of this.pool.values()) {
       for (const sound of copies) {
         sound.release();

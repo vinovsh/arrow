@@ -1,12 +1,13 @@
-import {DeviceEventEmitter} from 'react-native';
+import {AppState, DeviceEventEmitter} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {Session} from '../src/atlas/Session';
+import {Audio} from '../src/audio/AudioService';
 import {Ads} from '../src/ads/AdService';
 import {obstacle} from '../src/atlas/engine';
 
 jest.mock('../src/audio/AudioService', () => ({
   Audio: {
-    play: jest.fn(), playArrowMove: jest.fn(), playBlocked: jest.fn(),
+    duckMusic: jest.fn(), playCelebration: jest.fn(), play: jest.fn(), playArrowMove: jest.fn(), playBlocked: jest.fn(),
     stopMusic: jest.fn(), preload: jest.fn().mockResolvedValue(undefined), startMusic: jest.fn(),
   },
 }));
@@ -20,6 +21,7 @@ const reward = Ads.showRewarded as jest.Mock;
 
 beforeEach(async () => {
   jest.useFakeTimers();
+  jest.clearAllMocks();
   reward.mockReset();
   await AsyncStorage.clear();
   game = new Session();
@@ -126,7 +128,11 @@ it('accepts back-to-back exits and never grants duplicate score for a replay', a
       tap(exit.id);
     }
     expect(game.left).toBe(0);
-    jest.advanceTimersByTime(600);
+    expect(game.panel).toBe('play');
+    tap(0, 'settled');
+    expect(game.celebrating).toBe(true);
+    tap(0, 'settled');
+    jest.advanceTimersByTime(1200);
     expect(game.panel).toBe('won');
   };
   solve();
@@ -167,4 +173,47 @@ it('keeps a hint magnified and restores full view on back without losing a move'
   tap(game.run.focus);
   expect(game.left).toBe(239);
   expect(game.run.hearts).toBe(3);
+});
+
+
+it('derives feedback from moves, ignores inspection, and persists separate reaction toggles', async () => {
+  game.toggle('celebrations');
+  game.toggle('companion');
+  for (let count = 0; count < 3; count++) {
+    const gone = new Set(game.run.gone);
+    tap(game.board.paths.find(path => !gone.has(path.id) && !obstacle(path, gone))!.id);
+  }
+  expect(game.reactions.combo).toBe(3);
+  expect(game.reactions.cue?.text).toBe('Nice Combo!');
+  expect(Audio.playCelebration).not.toHaveBeenCalled();
+  tap(12, 'hold');
+  expect(game.reactions.combo).toBe(3);
+  const second = new Session();
+  await second.load();
+  expect(second.companion).toBe(false);
+  expect(second.celebrations).toBe(false);
+  expect(second.reactions.combo).toBe(3);
+  expect(second.reactions.cue).toBeNull();
+  await game.enter(6, true);
+  expect(game.reactions.combo).toBe(0);
+  expect(game.intro).toBe(true);
+  await game.enter(7);
+  expect(game.reactions.combo).toBe(0);
+});
+
+it('pauses reaction time in the background and unsubscribes on disposal', async () => {
+  const listener = jest.spyOn(AppState, 'addEventListener');
+  const extra = new Session();
+  const disconnect = extra.connect();
+  await extra.enter(1);
+  const change = listener.mock.calls[0][1] as (status: 'background' | 'active') => void;
+  jest.advanceTimersByTime(1000);
+  change('background');
+  expect(extra.playable).toBe(false);
+  jest.advanceTimersByTime(8300);
+  change('active');
+  expect(extra.playable).toBe(true);
+  expect(extra.reactions.save().elapsed).toBe(1000);
+  disconnect();
+  listener.mockRestore();
 });

@@ -2,6 +2,7 @@ import React, {useMemo} from 'react';
 import {StyleSheet, useWindowDimensions, View} from 'react-native';
 import Animated, {
   Easing,
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -91,6 +92,7 @@ function Piece({
       delay,
       withTiming(1, {duration, easing: Easing.linear}),
     );
+    return () => cancelAnimation(progress);
   }, [delay, duration, progress]);
 
   const style = useAnimatedStyle(() => ({
