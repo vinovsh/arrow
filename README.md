@@ -45,6 +45,8 @@ On GitHub, checks run on pushes to main. A commit message containing `[apk]` or 
 
 To retest an existing APK after changing the emulator setup, start the commit subject with `[device RUN_ID]`. Replace `RUN_ID` with the numeric ID of the 3.5.0 build run. The test script and APK must target the same app version. The device job downloads that run's APK while the checks use the current source. Compare the SHA-256 values in the assembly and device logs to confirm that the binary matches.
 
+For a short animation check, use `[device RUN_ID] [bird-check]`. The emulator records ten frames per gesture, checks the renderer and confirms that tapping the level bird leaves the tutorial state intact. Review the PNG sequences under **Android-UI-check**.
+
 To exercise the sample ad unit, use `[device RUN_ID] [sample-rewards]` as the commit prefix. This separate Android 14 run uses Google APIs, checks the APK for the sample unit, tests the heart offer twice on Level 1, plays through Level 10, checks the Level 11 allowance and tests the hint offer twice. The log reports actual rewards separately from unavailable ads. The default device run never requests a video.
 
 ## Rewarded ads

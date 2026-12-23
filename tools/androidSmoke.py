@@ -233,6 +233,21 @@ time.sleep(.62)
 (out / 'splash.png').write_bytes(adb('exec-out', 'screencap', '-p'))
 time.sleep(3)
 
+# A software GPU can queue several frames before displaying the first reaction.
+# Capture bursts on demand, without changing timing or injecting events into the app.
+bird_check = os.environ.get('BIRD_CHECK') == 'true'
+
+
+def capture_gesture(name):
+    started = time.monotonic()
+    for frame in range(10 if bird_check else 1):
+        if frame:
+            time.sleep(.075)
+        suffix = '-' + str(frame) if frame else ''
+        (out / (name + suffix + '.png')).write_bytes(adb('exec-out', 'screencap', '-p'))
+    print(name, 'capture duration', round(time.monotonic() - started, 2), flush=True)
+
+
 # The model must render in the signed application with the accessibility tree usable.
 home = dump('home')
 bird = find(home, 'Home bird')
@@ -240,18 +255,36 @@ x, y, r, b = bounds(bird)
 cx, cy = str((x+r)//2), str((y+b)//2)
 press(home, 'Home bird')
 time.sleep(.24)
-(out / 'bird-hop.png').write_bytes(adb('exec-out', 'screencap', '-p'))
+capture_gesture('bird-hop')
 time.sleep(.65)
 adb('shell', 'input tap ' + cx + ' ' + cy + ' && input tap ' + cx + ' ' + cy)
 time.sleep(.34)
-(out / 'bird-spin.png').write_bytes(adb('exec-out', 'screencap', '-p'))
+capture_gesture('bird-spin')
 time.sleep(.7)
 adb('shell', 'input', 'swipe', cx, cy, cx, cy, '730')
-(out / 'bird-curious.png').write_bytes(adb('exec-out', 'screencap', '-p'))
+capture_gesture('bird-curious')
 log = adb('logcat', '-d', '-s', 'ArrowBird')
 assert b'3D mesh ready' in log and b'Using illustrated companion' not in log, log[-1200:]
 home = dump('after-gestures')
 find(home, 'Level 1')
+if bird_check:
+    press(home, 'Continue')
+    time.sleep(1.5)
+    opening = dump('opening')
+    press(opening, 'Level bird')
+    time.sleep(.2)
+    capture_gesture('bird-level')
+    checked = dump('after-bird')
+    for item in ('4 arrows remaining', '3 hearts left', 'Hint, 3 left', 'Tap the blue arrow to let it out'):
+        find(checked, item)
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+    time.sleep(2)
+    adb('shell', 'input', 'swipe', '430', '1600', '430', '210', '400')
+    time.sleep(2)
+    (out / 'launcher.png').write_bytes(adb('exec-out', 'screencap', '-p'))
+    print('PASS 3D renderer, single tap, two taps, hold, resume controls and unchanged tutorial state')
+    raise SystemExit(0)
+
 press(home, 'Player profile, SkyDash, Bird')
 profile = dump('profile')
 for animal in ('Bird', 'Fox', 'Panda', 'Bunny', 'Lion', 'Dragon', 'Cat', 'Owl'):

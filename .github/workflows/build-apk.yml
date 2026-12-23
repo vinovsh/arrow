@@ -84,6 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     env:
+      BIRD_CHECK: ${{ contains(github.event.head_commit.message, '[bird-check]') }}
       SAMPLE_REWARDS: ${{ contains(github.event.head_commit.message, '[sample-rewards]') }}
     steps:
       - uses: actions/checkout@v4
