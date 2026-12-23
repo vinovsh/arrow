@@ -92,6 +92,8 @@ void main(){
     float s=k*k*(3.-2.*k);
     P.x+=k*(.526-.466*home);
     P.y+=s*(moving*(.104*sin(time*3.17-6.2*k+id)+.164*pulse*sin(p*TAU*2.-k*3.))-.241*(1.-home)-.16*lift);
+    // The tails lag behind a leftward lean, so they stay clear of the feet.
+    P.y+=s*max(0.,lean-.12)*1.26;
     P.z+=s*(.088*idle-.143*lift);
   }
   if((id>=1. && id<=5.) || (id>=10. && id<=13.)){
@@ -111,6 +113,11 @@ void main(){
   P.xy=z*P.xy; n.xy=z*n.xy;
   P.y+=-.218-.003*home+lift*(.192-.059*home)+.056*idle*home+.038*shock*wiggle;
   P.x+=.08-.215*home;
+  // Curl the trailing fabric gently as it approaches the bottom of the frame.
+  if((id==14.||id==15.) && P.y < -1.48){
+    float drop=-1.48-P.y;
+    P.y=-1.48-.22*drop/(.22+drop);
+  }
   if(id==16.){
     if(home<.5)P=vec3(20.);
     else{

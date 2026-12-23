@@ -1,4 +1,4 @@
-# Arrow Escape 3.4 · campaign and Android renderer
+# Arrow Escape 3.5 · campaign and Android renderer
 
 ## Data contract
 
@@ -17,6 +17,8 @@ The app opens the splash while the session loads. Reduced motion skips the entra
 The `profile` storage entry holds a name and one of eight avatar identifiers. SkyDash and Bird are the defaults. The editor trims whitespace and limits names to 18 characters. Only Save Profile commits changes. The art is bundled in `src/atlas/art`. The app uses no device media picker, camera permission or external profile service. The standings are calculated on the device with the existing weekly simulated league. The selected name and avatar replace the generic player identity in both the summary and the ranked entry. Rank depends only on score.
 
 ## Input and movement
+
+The launcher and round-icon manifest entries use `@mipmap/escape`. The Android 8+ adaptive drawable centers the white arrow maze and bird on white with a 22% inset on each side. Earlier versions use the same WebP as a bitmap. Android 12+ uses this icon for the system launch image. The in-game splash, profiles and all campaign data keep their previous assets and storage keys.
 
 See [reactions and presentation](REACTIONS.md) for opening animations, feedback, sound and result timing.
 
@@ -42,6 +44,6 @@ At zero hints, each bulb tap opens a choice between watching an ad to receive tw
 
 Run `npm run levels:validate` on Node 24. It checks the actual pack loaders and game engine, compares all layouts across eight rotations and reflections, validates every cell and segment midpoint, and solves each puzzle in 20 randomized legal orders. A board passes if it has one or two opening moves, a dependency depth of at least half its arrow count and a complete solution. Exactly 3,200 levels have a single opening, including all 160 milestones at multiples of 25. Depth counts rounds of removing all currently available paths at once.
 
-The signed APK smoke test uses Android 14 and a separate Python ray solver. It obtains the native board bounds through UI Automator, taps actual coordinates and records screenshots and accessibility trees in the Android-UI-check artifact. It checks the default and edited profile, leaderboard labels, four guided tutorial steps, repeated hint offers, locked tiles and search, five full boards, the star rating and next unlock, collision, ruler, long press, hint use, both optional ad prompts, retry, zoom, pan and fit, Midnight board and restart. It checks a saved attempt and profile after process death and repeats rapid taps at a compact resolution. It leaves the ad prompts without requesting a video.
+The signed APK smoke test checks the 3D renderer log, captures all three Home gestures and taps the level companion before comparing arrows, hearts, hints and tutorial instructions. It also captures the launcher and checks for the companion after switching board themes. The test uses Android 14 and a separate Python ray solver. It obtains the native board bounds through UI Automator, taps actual coordinates and records screenshots and accessibility trees in the Android-UI-check artifact. It checks the default and edited profile, leaderboard labels, four guided tutorial steps, repeated hint offers, locked tiles and search, five full boards, the star rating and next unlock, collision, ruler, long press, hint use, both optional ad prompts, retry, zoom, pan and fit, Midnight board and restart. It checks a saved attempt and profile after process death and repeats rapid taps at a compact resolution. It leaves the ad prompts without requesting a video.
 
 During the level 2 solve the test resets Android frame statistics and captures `dumpsys gfxinfo com.arrowescape framestats` in `rapid-exits.txt`. Review this file along with the screenshots and `launch.log`. The Android 14 emulator uses Mesa Lavapipe for software rendering. Frame deadlines in this environment include emulation and buffer waits. Physical display latency, frame pacing on a phone and actual rewarded video playback require separate device checks.

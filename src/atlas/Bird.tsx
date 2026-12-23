@@ -20,6 +20,7 @@ interface Props {
   width: number;
   home?: boolean;
   active: boolean;
+  interactive?: boolean;
   motion: boolean;
   low?: boolean;
   signal?: number;
@@ -27,7 +28,7 @@ interface Props {
 }
 
 export const Bird = React.memo(function Bird({
-  width, home = false, active, motion, low = false, signal = 0, action = 'idle',
+  width, home = false, active, interactive = true, motion, low = false, signal = 0, action = 'idle',
 }: Props) {
   const height = width * (home ? 617 / 810 : 439 / 496);
   const [fallback, setFallback] = useState(false);
@@ -51,7 +52,7 @@ export const Bird = React.memo(function Bird({
   }, [active, fallback, kind, token]);
 
   function react(hold: boolean) {
-    if (!active) return;
+    if (!active || !interactive) return;
     const now = Date.now();
     const twice = !hold && lastTap.current > 0 && now - lastTap.current < 350;
     lastTap.current = twice || hold ? 0 : now;
@@ -62,7 +63,7 @@ export const Bird = React.memo(function Bird({
 
   const scene = JSON.stringify({home, active, low, motion, token, action: actions.indexOf(kind)});
   return (
-    <Pressable style={[styles.bird, {width, height}]} disabled={!active} accessibilityRole="button"
+    <Pressable style={[styles.bird, {width, height}]} disabled={!active || !interactive} accessibilityRole="button"
       accessibilityLabel={home ? 'Home bird' : 'Level bird'}
       accessibilityHint="Tap for a happy chirp, tap twice for a spin or hold for a curious look."
       onPress={() => react(false)} delayLongPress={465} onLongPress={() => react(true)}>

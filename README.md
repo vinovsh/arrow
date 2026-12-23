@@ -1,10 +1,11 @@
-# Arrow Escape · Android 3.4
+# Arrow Escape · Android 3.5
 
 Arrow Escape is a React Native puzzle with 4,000 fixed boards and 463,091 arrows. Tap anywhere along an arrow to send it out head first. The tail follows the bends. Remove the arrows blocking its exit lane first.
 
 ## Play
 
 - The splash leads to Home. Continue resumes an unfinished puzzle or opens the next uncleared level. Tap the name at the top left to edit your profile. The initial name is SkyDash. Choose one of eight built-in avatars and enter a name or use the dice. Save Profile updates Home and your leaderboard entry. The game does not ask for a photo or access to device storage.
+- Tap the blue bird on Home or beside the hint button to make it chirp and hop. Double-tap for a spin or hold for a curious look. The bird reacts to moves, streaks and wins on both board themes. Its gestures never spend a heart, hint or move. Turn off Mascot reactions to hide the game companion and keep a still illustration on Home.
 - You get three hearts from level 1. A blocked move costs one heart. Empty space, exact ties and pinches are free.
 - Hold any arrow or tap the ruler and then an arrow to see its route. A red ring marks the first obstacle. Tap the bulb for a suggested exit. Levels 1–10 start with three free hints each. Levels 11–4,000 start with one each. Reopening a saved board restores the remaining hints. Restarting starts a new attempt with the original allowance.
 - Tap the magnifier or pinch to zoom, drag to pan and tap Fit to restore the full board. Settings controls game sounds, music, celebration sounds, haptics, the companion, animations and the Midnight board. Restart clears only the current attempt.
@@ -13,11 +14,11 @@ Arrow Escape is a React Native puzzle with 4,000 fixed boards and 463,091 arrows
 - Level 1 teaches the rules with four arrows. The first two exits are highlighted for free. Find the third clear path and tap the final arrow to unlock Level 2. Try the heart at 6 (72), castle at 25 (102), robot at 501 (89) and crown at 4,000 (240). Every board starts with one or two possible moves. Every 25th board has exactly one.
 - The completion panel shows time, moves, longest streak, stars, earned badges, arrows, hearts and hints used. Home and Settings open the local leaderboard. It compares your best scores with simulated rivals. Tap the portrait there to change your profile. No account is required.
 
-Upgrading from 3.1 through 3.3 keeps scores, stars, completed boards, profiles and settings. An unfinished Level 1 starts over in the new tutorial. The other 3,999 layouts and their attempt IDs are unchanged. Previously solved boards remain replayable. Earlier unfinished attempts on locked boards resume when you reach them in sequence. An older attempt shows only the time measured since upgrade. Version 3.0 used different paths, so its unfinished puzzles start fresh.
+Version 3.5 keeps all 3.4 puzzles, attempts, scores and profiles. Upgrading from 3.1 through 3.3 keeps scores, stars, completed boards, profiles and settings. An unfinished Level 1 starts over in the new tutorial. The other 3,999 layouts and their attempt IDs are unchanged. Previously solved boards remain replayable. Earlier unfinished attempts on locked boards resume when you reach them in sequence. An older attempt shows only the time measured since upgrade. Version 3.0 used different paths, so its unfinished puzzles start fresh.
 
 ## Run and test
 
-Use Node 24, JDK 17 and the SDK versions in `android/build.gradle`. Install locked dependencies with `npm ci`. Start Metro with `npm start`, then run `npm run android` from another terminal. The Android native view requires a rebuild after Kotlin edits.
+Use Node 24, JDK 17 and the SDK versions in `android/build.gradle`. Install locked dependencies with `npm ci`. Start Metro with `npm start`, then run `npm run android` from another terminal. Rebuild the Android application after changes to Kotlin, the bird mesh, its shaders or the launcher icon. Gradle builds the companion assets with Node. The APK works without a separate model download.
 
 | Command | What it checks |
 | --- | --- |
@@ -30,7 +31,7 @@ Use Node 24, JDK 17 and the SDK versions in `android/build.gradle`. Install lock
 
 ## Build a standalone test APK
 
-The application ID is `com.arrowescape`. Version 3.4.0 uses version code 7. The following command builds an installable APK with JavaScript bundled and Google's sample Android rewarded unit.
+The application ID is `com.arrowescape`. Version 3.5.0 uses version code 8. The following command builds an installable APK with JavaScript bundled and Google's sample Android rewarded unit.
 
 ```sh
 cd android
@@ -42,7 +43,7 @@ The output is `android/app/build/outputs/apk/release/app-release.apk`. The test 
 
 On GitHub, checks run on pushes to main. A commit message containing `[apk]` or a manual launch of **Arrow Escape Android** also builds the APK, verifies the signature, manifest, bundle and native libraries, and runs the Android smoke test. The downloadable artifact is **ArrowEscape-Android-test**. A separate **Android-UI-check** artifact contains emulator evidence.
 
-To retest an existing APK after changing the emulator setup, start the commit subject with `[device RUN_ID]`. Replace `RUN_ID` with the numeric ID of the 3.4.0 build run. The test script and APK must target the same app version. The device job downloads that run's APK while the checks use the current source. Compare the SHA-256 values in the assembly and device logs to confirm that the binary matches.
+To retest an existing APK after changing the emulator setup, start the commit subject with `[device RUN_ID]`. Replace `RUN_ID` with the numeric ID of the 3.5.0 build run. The test script and APK must target the same app version. The device job downloads that run's APK while the checks use the current source. Compare the SHA-256 values in the assembly and device logs to confirm that the binary matches.
 
 To exercise the sample ad unit, use `[device RUN_ID] [sample-rewards]` as the commit prefix. This separate Android 14 run uses Google APIs, checks the APK for the sample unit, tests the heart offer twice on Level 1, plays through Level 10, checks the Level 11 allowance and tests the hint offer twice. The log reports actual rewards separately from unavailable ads. The default device run never requests a video.
 

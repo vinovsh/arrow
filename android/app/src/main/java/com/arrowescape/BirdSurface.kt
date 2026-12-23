@@ -169,7 +169,10 @@ private class BirdRenderer(
       pose.home -> 60L
       else -> 96L
     }
-    handler.postAtTime(this, maxOf(now + delay, SystemClock.uptimeMillis() + 2))
+    // Leave room for puzzle drawing even when a software GPU misses its budget.
+    val finished = SystemClock.uptimeMillis()
+    val rest = if (reacting) 5L else minOf(delay, (finished - now) / 2 + 8L)
+    handler.postAtTime(this, maxOf(now + delay, finished + rest))
   }
 
   private fun flag(value: Boolean) = if (value) 1f else 0f

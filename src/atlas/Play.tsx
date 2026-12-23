@@ -74,7 +74,7 @@ export function Play({game}: {game: Session}): React.JSX.Element {
         <Animated.View style={[styles.tools, small && styles.smallTools, {opacity, width: tools}]}>
           {buddy && <View style={styles.buddy}>
             <Bird width={Math.min(85, tools * .206)} motion={game.motion} active={game.birdActive}
-              low={game.run.hearts === 1} signal={game.birdSignal} action={game.birdAction}/>
+              interactive={game.playable} low={game.run.hearts === 1} signal={game.birdSignal} action={game.birdAction}/>
           </View>}
           <Tap style={[styles.tool, compact]} onPress={() => game.reveal()}
             accessibilityLabel={'Hint, ' + count + ' left'} disabled={!game.playable}>
