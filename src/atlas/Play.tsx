@@ -6,7 +6,8 @@ import {labels, TOTAL} from './catalog';
 import {IconButton, Label, scene, shared, Surface, Tap} from './Controls';
 import {Icon} from './Icon';
 import {Finale, ReactionBar, useIntro} from './ReactionView';
-import {Sky, sky, Sprite, Title, blue} from './Sky';
+import {Bird} from './Bird';
+import {Sky, sky, Title, blue} from './Sky';
 import type {Session} from './Session';
 
 const colors = ['#69b7ff', '#227ff5'];
@@ -30,7 +31,7 @@ export function Play({game}: {game: Session}): React.JSX.Element {
   const accent = night ? '#7fbaff' : blue;
   const round = !night && sky.round;
   const tools = Math.min(width, 520);
-  const buddy = game.companion && !night;
+  const buddy = game.companion;
   return (
     <View style={[styles.base, night && styles.midnight]}>
       {!night && <Sky play/>}
@@ -63,7 +64,7 @@ export function Play({game}: {game: Session}): React.JSX.Element {
             </View>
           </Animated.View>
         </View>
-        <ReactionBar cue={cue} combo={game.left ? combo : 0} companion={game.companion} motion={game.motion}
+        <ReactionBar cue={cue} combo={game.left ? combo : 0} motion={game.motion}
           night={night} message={game.guidance} />
         <View style={styles.stage}>
           <Surface style={shared.full} scene={scene(game, night)} accessible
@@ -71,7 +72,10 @@ export function Play({game}: {game: Session}): React.JSX.Element {
             accessibilityHint="Tap a clear arrow, hold to inspect, or pinch to zoom." />
         </View>
         <Animated.View style={[styles.tools, small && styles.smallTools, {opacity, width: tools}]}>
-          {buddy && <View style={styles.buddy}><Sprite kind="joy" width={Math.min(85, tools * .206)}/></View>}
+          {buddy && <View style={styles.buddy}>
+            <Bird width={Math.min(85, tools * .206)} motion={game.motion} active={game.birdActive}
+              low={game.run.hearts === 1} signal={game.birdSignal} action={game.birdAction}/>
+          </View>}
           <Tap style={[styles.tool, compact]} onPress={() => game.reveal()}
             accessibilityLabel={'Hint, ' + count + ' left'} disabled={!game.playable}>
             <Icon name="bulb" size={icon} />
@@ -98,7 +102,7 @@ export function Play({game}: {game: Session}): React.JSX.Element {
         <IconButton label="Next level" icon="chev" color={night ? accent : '#4c6a92'} size={22}
           disabled={!game.canEnter(game.id + 1) || !game.playable} onPress={() => { void game.enter(game.id + 1); }} />
       </View>
-      {game.celebrating && game.motion && result && <Finale title={result.title} companion={game.companion} />}
+      {game.celebrating && game.motion && result && <Finale title={result.title} />}
     </View>
   );
 }

@@ -204,6 +204,7 @@ it('accepts back-to-back exits and never grants duplicate score for a replay', a
     expect(game.panel).toBe('play');
     tap(0, 'settled');
     expect(game.celebrating).toBe(true);
+    expect(game.birdAction).toBe('win');
     tap(0, 'settled');
     jest.advanceTimersByTime(1200);
     expect(game.panel).toBe('won');
@@ -293,9 +294,11 @@ it('pauses reaction time in the background and unsubscribes on disposal', async 
   jest.advanceTimersByTime(1000);
   change('background');
   expect(extra.playable).toBe(false);
+  expect(extra.birdActive).toBe(false);
   jest.advanceTimersByTime(8300);
   change('active');
   expect(extra.playable).toBe(true);
+  expect(extra.birdActive).toBe(true);
   expect(extra.reactions.save().elapsed).toBe(1000);
   disconnect();
   expect(remove).toHaveBeenCalledTimes(1);
@@ -309,6 +312,7 @@ it('accepts a rapid streak, preserves it over a level switch and clears it on an
   }
   expect(game.reactions.combo).toBe(5);
   expect(game.reactions.cue?.text).toBe('Amazing Combo!');
+  expect(game.birdAction).toBe('dance');
   expect(Audio.playCelebration).toHaveBeenCalledWith('combo_five');
   await game.enter(4000);
   expect(game.reactions.combo).toBe(0);
@@ -317,8 +321,12 @@ it('accepts a rapid streak, preserves it over a level switch and clears it on an
   expect(game.reactions.cue).toBeNull();
   const gone = new Set(game.run.gone);
   const blocked = game.board.paths.find(path => !gone.has(path.id) && obstacle(path, gone))!.id;
+  expect(game.birdAction).toBe('idle');
+  const signal = game.birdSignal;
   tap(blocked);
   tap(blocked);
+  expect(game.birdAction).toBe('shock');
+  expect(game.birdSignal).toBe(signal + 1);
   expect(game.reactions.combo).toBe(0);
   expect(game.run.hearts).toBe(2);
   expect(Audio.playBlocked).toHaveBeenCalledTimes(1);

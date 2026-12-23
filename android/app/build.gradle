@@ -75,7 +75,16 @@ def sampleAds = project.findProperty("sampleAds") == "true"
 def admobAppId = sampleAds ? "ca-app-pub-3940256099942544~3347511713" : project.findProperty("ADMOB_APP_ID") ?: "ca-app-pub-3940256099942544~3347511713"
 def rewardedAdUnitId = sampleAds ? "ca-app-pub-3940256099942544/5224354917" : project.findProperty("ADMOB_REWARDED_AD_UNIT_ID") ?: ""
 
+// Build the indexed mesh once. The app only uploads the ready-to-draw buffers.
+def birdAssets = layout.buildDirectory.dir('generated/arrowBird')
+def generateArrowBird = tasks.register('generateArrowBird', Exec) {
+    inputs.dir(file('../../tools/bird'))
+    outputs.dir(birdAssets)
+    commandLine 'node', file('../../tools/bird/model.cjs').absolutePath, birdAssets.get().asFile.absolutePath
+}
+
 android {
+    sourceSets.main.assets.srcDir(birdAssets)
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
@@ -85,8 +94,8 @@ android {
         applicationId "com.arrowescape"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 7
-        versionName "3.4.0"
+        versionCode 8
+        versionName "3.5.0"
         manifestPlaceholders = [admobAppId: admobAppId]
         buildConfigField "String", "REWARDED_AD_UNIT_ID", "\"${rewardedAdUnitId}\""
     }
@@ -113,6 +122,8 @@ android {
         }
     }
 }
+
+tasks.named('preBuild').configure { dependsOn(generateArrowBird) }
 
 dependencies {
     implementation("com.google.android.gms:play-services-ads:23.6.0")

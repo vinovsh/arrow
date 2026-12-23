@@ -3,6 +3,7 @@ import {TextInput} from 'react-native';
 import {act, create} from 'react-test-renderer';
 import type {ReactTestRenderer} from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {Audio} from '../src/audio/AudioService';
 import {Session} from '../src/atlas/Session';
 import {Home} from '../src/atlas/Home';
 import {Levels} from '../src/atlas/Levels';
@@ -10,7 +11,7 @@ import {ProfileEditor} from '../src/atlas/Profile';
 
 jest.mock('react-native-linear-gradient', () => 'LinearGradient');
 jest.mock('../src/audio/AudioService', () => ({
-  Audio: {preload: jest.fn().mockResolvedValue(undefined), startMusic: jest.fn()},
+  Audio: {play: jest.fn(), preload: jest.fn().mockResolvedValue(undefined), startMusic: jest.fn()},
 }));
 
 let game: Session;
@@ -31,6 +32,28 @@ afterEach(() => {
   act(() => ui?.unmount());
   jest.clearAllTimers();
   jest.useRealTimers();
+});
+
+it('responds to a tap, a quick second tap and a hold without touching the board', () => {
+  act(() => { ui = create(<Home game={game}/>); });
+  const scene = () => JSON.parse(ui.root.findAll(n => typeof n.props.scene === 'string')[0].props.scene);
+  const run = game.run;
+  expect(scene()).toMatchObject({action: 0, home: true, active: true});
+  tap('Home bird');
+  expect(scene().action).toBe(1);
+  jest.advanceTimersByTime(130);
+  tap('Home bird');
+  expect(scene().action).toBe(2);
+  act(() => control('Home bird').props.onLongPress());
+  expect(scene().action).toBe(3);
+  expect(Audio.play).toHaveBeenCalledWith('chirp', .83, .57);
+  expect(game.run).toBe(run);
+  game.toggle('motion');
+  act(() => ui.update(<Home game={game}/>));
+  expect(scene().motion).toBe(false);
+  game.toggle('companion');
+  act(() => ui.update(<Home game={game}/>));
+  expect(control('Home bird')).toBeUndefined();
 });
 
 it('lets a new player use their default immediately and never commits a cancelled edit', () => {

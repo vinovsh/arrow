@@ -3,6 +3,7 @@ import {Animated, Easing, StyleSheet, View} from 'react-native';
 import Svg, {Circle, Defs, Ellipse, G, LinearGradient, Path, Stop} from 'react-native-svg';
 import {Confetti} from '../components/Confetti';
 import {Label} from './Controls';
+import {Icon} from './Icon';
 import type {Cue, Mood} from './GameReactionManager';
 
 const eyes: Record<Mood, string> = {
@@ -83,21 +84,19 @@ function useEntrance(visible: boolean, motion: boolean, token: number | string, 
 interface Props {
   cue: Cue | null;
   message: string;
-  companion: boolean;
   motion: boolean;
   combo: number;
   night: boolean;
 }
 
 // The rail is always the same height. Neither the prompt nor the streak can move a tap target.
-export const ReactionBar = React.memo(function ReactionBar({cue, message, companion, motion, combo, night}: Props) {
+export const ReactionBar = React.memo(function ReactionBar({cue, message, motion, combo, night}: Props) {
   const active = cue && cue.kind !== 'complete' ? cue : null;
   const text = message || active?.text || '';
   const mood = message ? 'thinking' : active?.mood ?? 'happy';
   const strong = active && (active.kind === 'milestone' || active.kind === 'achievement') && !message;
   const warn = mood === 'confused' || mood === 'surprised';
   const {fade, pop} = useEntrance(!!text && !message, motion, message || active?.key || 0, strong ? 1450 : 1150);
-  const tilt = mood === 'confused' || mood === 'thinking' ? -13 : mood === 'surprised' ? 11 : 0;
   const alpha = message ? 1 : fade;
   const steps = !message && motion;
   const points = active?.percent;
@@ -108,12 +107,7 @@ export const ReactionBar = React.memo(function ReactionBar({cue, message, compan
           {translateY: pop.interpolate({inputRange: [0, 1], outputRange: [8, 0]})},
           {scale: pop.interpolate({inputRange: [0, 1], outputRange: [.82, 1]})},
         ]}]}>
-          {companion && <Animated.View style={steps ? {transform: [
-            {rotate: pop.interpolate({inputRange: [0, 1], outputRange: ['-20deg', tilt + 'deg']})},
-            {scale: pop.interpolate({inputRange: [0, 1], outputRange: [.4, 1]})},
-          ]} : undefined}><Companion size={40} mood={mood}/></Animated.View>}
           <View style={[s.bubble, strong ? s.strong : warn ? s.warn : night && s.night]}>
-            {companion && <View style={[s.tail, strong ? s.strong : warn ? s.warn : night && s.night]} />}
             <Label style={[s.words, (strong || (night && !warn)) && s.light, warn && s.alert]}
               numberOfLines={2} adjustsFontSizeToFit maxFontSizeMultiplier={1.05} accessibilityLiveRegion="polite">
               {strong && points ? points + '%  ' : ''}{text}
@@ -129,7 +123,7 @@ export const ReactionBar = React.memo(function ReactionBar({cue, message, compan
   );
 });
 
-export function Finale({title, companion}: {title: string; companion: boolean}) {
+export function Finale({title}: {title: string}) {
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const sequence = Animated.sequence([
@@ -144,7 +138,7 @@ export function Finale({title, companion}: {title: string; companion: boolean}) 
       <Confetti count={24} startDelayMs={90}/>
       <Animated.View style={[s.medal, {opacity: progress.interpolate({inputRange: [0, .6], outputRange: [0, 1],
         extrapolate: 'clamp'}), transform: [{scale: progress}]}]}>
-        {companion && <Companion mood="celebrating" size={88}/>}
+        <Icon name="trophy" size={76}/>
         <Label style={s.finishTitle}>{title}</Label>
       </Animated.View>
     </View>
@@ -168,10 +162,8 @@ export function useIntro(intro: boolean, serial: number) {
 const s = StyleSheet.create({
   rail: {height: 42, flexDirection: 'row', alignItems: 'center', alignSelf: 'center', width: '100%',
     maxWidth: 675, paddingHorizontal: 13, gap: 5},
-  row: {flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7},
+  row: {flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center'},
   bubble: {flexShrink: 1, backgroundColor: '#e8f3ff', paddingHorizontal: 11, paddingVertical: 5, borderRadius: 14},
-  tail: {position: 'absolute', top: '50%', left: -3, marginTop: -4, width: 9, height: 9,
-    transform: [{rotate: '45deg'}], backgroundColor: '#e8f3ff'},
   strong: {backgroundColor: '#126ce0'}, warn: {backgroundColor: '#fff0de'}, night: {backgroundColor: '#24416b'},
   words: {fontSize: 14, color: '#135ab4', lineHeight: 16}, light: {color: 'white'}, alert: {color: '#994409'},
   streak: {marginLeft: 'auto', paddingHorizontal: 11, paddingVertical: 5, borderRadius: 15, backgroundColor: '#217bed'},

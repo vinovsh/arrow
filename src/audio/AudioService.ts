@@ -16,6 +16,7 @@ export type CelebrationSound = 'combo_three' | 'combo_five' | 'combo_eight' | 'c
   | 'combo_fifteen' | 'glint' | 'halfway' | 'reward' | 'level_complete';
 
 export type SoundName =
+  | 'chirp'
   | 'ui_click'
   | 'arrow_move'
   | 'arrow_blocked'
@@ -32,6 +33,7 @@ const FILES: Record<SoundName, string> = {
   combo_three: 'combo_three.m4a', combo_five: 'combo_five.m4a', combo_eight: 'combo_eight.m4a',
   combo_ten: 'combo_ten.m4a', combo_fifteen: 'combo_fifteen.m4a',
   glint: 'glint.m4a', halfway: 'halfway.m4a', reward: 'reward.m4a',
+  chirp: 'chirp.m4a',
   ui_click: 'ui_click.m4a',
   arrow_move: 'arrow_move.m4a',
   arrow_blocked: 'arrow_blocked.m4a',

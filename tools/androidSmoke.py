@@ -155,7 +155,7 @@ def sample_reward(screen, label, name):
 def check_samples():
     # Opt-in test run on a fresh emulator. Refuse every APK with a non-sample unit.
     from zipfile import ZipFile
-    with ZipFile('ArrowEscape-3.4.0-test.apk') as package:
+    with ZipFile('ArrowEscape-3.5.0-test.apk') as package:
         units = set()
         for path in package.namelist():
             if path.endswith('.dex'):
@@ -233,8 +233,25 @@ time.sleep(.62)
 (out / 'splash.png').write_bytes(adb('exec-out', 'screencap', '-p'))
 time.sleep(3)
 
-# The home animation must settle without disabling motion or the accessibility tree.
+# The model must render in the signed application with the accessibility tree usable.
 home = dump('home')
+bird = find(home, 'Home bird')
+x, y, r, b = bounds(bird)
+cx, cy = str((x+r)//2), str((y+b)//2)
+press(home, 'Home bird')
+time.sleep(.24)
+(out / 'bird-hop.png').write_bytes(adb('exec-out', 'screencap', '-p'))
+time.sleep(.65)
+adb('shell', 'input tap ' + cx + ' ' + cy + ' && input tap ' + cx + ' ' + cy)
+time.sleep(.34)
+(out / 'bird-spin.png').write_bytes(adb('exec-out', 'screencap', '-p'))
+time.sleep(.7)
+adb('shell', 'input', 'swipe', cx, cy, cx, cy, '730')
+(out / 'bird-curious.png').write_bytes(adb('exec-out', 'screencap', '-p'))
+log = adb('logcat', '-d', '-s', 'ArrowBird')
+assert b'3D mesh ready' in log and b'Using illustrated companion' not in log, log[-1200:]
+home = dump('after-gestures')
+find(home, 'Level 1')
 press(home, 'Player profile, SkyDash, Bird')
 profile = dump('profile')
 for animal in ('Bird', 'Fox', 'Panda', 'Bunny', 'Lion', 'Dragon', 'Cat', 'Owl'):
@@ -300,9 +317,16 @@ find(screen, 'Puzzle board, level 1, Tutorial')
 find(screen, 'Tap the blue arrow to let it out')
 find(screen, '3 hearts left')
 find(screen, 'Hint, 3 left')
+press(screen, 'Level bird')
+time.sleep(.24)
+(out / 'bird-level.png').write_bytes(adb('exec-out', 'screencap', '-p'))
+screen = dump('after-bird')
+for item in ('4 arrows remaining', '3 hearts left', 'Hint, 3 left', 'Tap the blue arrow to let it out'):
+    find(screen, item)
 bad, solution = moves(screen, 1)
 tap(bad)
 time.sleep(.26)
+(out / 'bird-shock.png').write_bytes(adb('exec-out', 'screencap', '-p'))
 screen = dump('collision')
 find(screen, '2 hearts left')
 find(screen, '4 arrows remaining')
@@ -452,6 +476,9 @@ find(screen, '69 arrows remaining')
 find(screen, 'Hint, 0 left')
 adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
 time.sleep(.8)
+adb('shell', 'input', 'swipe', '400', '1640', '400', '320', '310')
+time.sleep(.85)
+(out / 'launcher.png').write_bytes(adb('exec-out', 'screencap', '-p'))
 adb('shell', 'am', 'start', '-W', '-n', 'com.arrowescape/.MainActivity')
 time.sleep(.9)
 screen = dump('foreground')
@@ -463,6 +490,7 @@ time.sleep(.4)
 press(panel, 'Resume')
 dark = dump('midnight')
 find(dark, '69 arrows remaining')
+find(dark, 'Level bird')
 press(dark, 'Settings')
 time.sleep(.6)
 press(panel, 'Restart level')
@@ -502,4 +530,6 @@ finally:
     adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '1')
     adb('shell', 'wm', 'size', 'reset')
     adb('shell', 'wm', 'density', 'reset')
-print('PASS launch, avatar, profile, standings, four-arrow tutorial, repeated hint offers, level locks, five sequential solves, reactions, combo, stars, audio preferences, foreground, collision, ruler, hint, win, next, hold, settings, search, retry, offers, zoom, pan, cold resume, night mode and restart')
+log = adb('logcat', '-d', '-s', 'ArrowBird')
+assert b'Using illustrated companion' not in log, log[-1200:]
+print('PASS launch, 3D bird, gestures, avatar, profile, standings, four-arrow tutorial, repeated hint offers, level locks, five sequential solves, reactions, combo, stars, audio preferences, foreground, collision, ruler, hint, win, next, hold, settings, search, retry, offers, zoom, pan, cold resume, night mode and restart')

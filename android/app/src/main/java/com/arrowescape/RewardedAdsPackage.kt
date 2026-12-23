@@ -7,5 +7,5 @@ import com.facebook.react.uimanager.ViewManager
 
 class RewardedAdsPackage : ReactPackage {
   override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> = listOf(RewardedAdsModule(context))
-  override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = listOf(ArrowSurfaceManager())
+  override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = listOf(ArrowSurfaceManager(), BirdSurfaceManager())
 }

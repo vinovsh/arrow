@@ -3,6 +3,7 @@ import {Animated, Easing, StyleSheet, useWindowDimensions, View} from 'react-nat
 import LinearGradient from 'react-native-linear-gradient';
 import {IconButton, Label, shared, Tap} from './Controls';
 import {Icon} from './Icon';
+import {Bird} from './Bird';
 import {blue, Portrait, Primary, Sky, sky, Sprite} from './Sky';
 import type {Session} from './Session';
 
@@ -53,17 +54,6 @@ export function Home({game}: {game: Session}): React.JSX.Element {
   const size = Math.min(w * .95, Math.max(142, (height - (compact ? 270 : 315)) * .87));
   const level = game.continueId;
   const {name, avatar} = game.profile;
-  const float = useRef(new Animated.Value(0)).current;
-  const motion = game.motion && game.panel === 'home';
-  useEffect(() => {
-    if (!motion) { float.setValue(0); return; }
-    const smooth = Easing.inOut(Easing.sin);
-    // A single lift and settle keeps accessibility services and the GPU idle afterwards.
-    const bob = Animated.sequence([1, 0].map(toValue =>
-      Animated.timing(float, {toValue, duration: 800, easing: smooth, isInteraction: false, useNativeDriver: true})));
-    bob.start();
-    return () => bob.stop();
-  }, [motion, float]);
   return (
     <View style={shared.full}>
       <Sky home/>
@@ -81,9 +71,8 @@ export function Home({game}: {game: Session}): React.JSX.Element {
         <View accessible accessibilityRole="header" accessibilityLabel="Arrow Escape">
           <Sprite kind="logo" width={size * .72}/>
         </View>
-        <Animated.View style={{transform: [{translateY: float.interpolate({inputRange: [0, 1], outputRange: [5, -6]})}]}}>
-          <Sprite kind="flying" width={size}/>
-        </Animated.View>
+        {game.companion ? <Bird home width={size} motion={game.motion} active={game.birdActive}/>
+          : <Sprite kind="flying" width={size}/>}
         <View style={[s.actions, compact && s.tight]}>
           <Label style={[sky.heavy, s.level]} maxFontSizeMultiplier={1.12}>Level {level}</Label>
           <Primary title="Continue" icon="play" small={compact} onPress={() => { void game.enter(level); }}/>

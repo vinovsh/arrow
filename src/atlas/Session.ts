@@ -5,6 +5,7 @@ import type {RunStats} from './GameReactionManager';
 import {Ads} from '../ads/AdService';
 import {Audio} from '../audio/AudioService';
 import {Haptics} from '../haptics/HapticService';
+import type {BirdAction} from './Bird';
 import {SaveStore} from '../storage/SaveStore';
 import {defaultProfile, readProfile} from './profile';
 import type {Profile} from './profile';
@@ -108,6 +109,15 @@ export class Session {
   }
   readonly reactions = new GameReactionManager();
   companion = true;
+  birdAction: BirdAction = 'idle';
+  birdSignal = 0;
+  get birdActive() {
+    return this.active && !this.loading && !this.busy && (this.panel === 'home' || this.panel === 'play');
+  }
+  private reactBird(action: BirdAction) {
+    this.birdAction = action;
+    this.birdSignal++;
+  }
   celebrations = true;
   celebrating = false;
   intro = false;
@@ -303,6 +313,7 @@ export class Session {
     if (this.disposed || !this.active || this.left || this.celebrating || this.panel !== 'play') return;
     clearTimeout(this.finishTimer);
     this.celebrating = true;
+    this.reactBird('win');
     if (this.celebrations) {
       Audio.duckMusic(true);
       Audio.playCelebration('level_complete');
@@ -364,6 +375,7 @@ export class Session {
     this.intro = !launch && this.motion && !this.run.gone.length && !this.run.hintsUsed && this.run.hearts === 3;
     this.celebrating = false;
     this.serial++;
+    this.reactBird('idle');
     this.debounceUntil = 0;
     this.inspect = -1;
     this.bump = this.stop = 0;
@@ -503,6 +515,8 @@ export class Session {
       this.debounceUntil = Date.now() + Math.min(435, Math.max(270, 250 + stop * 13));
     }
     const cue = this.reactions.committed(this.run, id);
+    const streak = cue?.kind === 'combo' || cue?.kind === 'achievement' || this.reactions.combo === 3;
+    this.reactBird(stop ? 'shock' : streak ? 'dance' : cue?.kind === 'milestone' ? 'hop' : 'flap');
     if (!this.left) this.complete();
     if (!this.run.hearts) this.reactions.pause();
     this.redraw();
@@ -575,6 +589,7 @@ export class Session {
       this.panel = 'play';
       if (this.active) this.reactions.resume();
       this.saveRun();
+      this.reactBird('hop');
       this.notify(life ? '+1 heart' : '+' + HINT_REWARD + ' hints');
     } catch {
       if (!this.disposed && token === this.request) this.notify('No ad available right now. Try again later.', 3200);
