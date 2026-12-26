@@ -1,10 +1,29 @@
 # Arrow Escape · development checkpoint
 
+## Android 3.5.0 test build
+
+The [signed build](https://github.com/vinovsh/arrow/actions/runs/51288132495/job/158432198273) from [revision 07dbd20d](https://github.com/vinovsh/arrow/commit/07dbd20d39bad49ba44cc88d0f161c8e1e3a7569) adds the interactive 3D bird, its chirp and the bird-and-maze launcher icon. Install over the 3.4.0 test build to keep saved games, scores, settings and profiles.
+
+| Build detail | Verified value |
+| --- | --- |
+| APK | `ArrowEscape-3.5.0-test.apk` · 63,638,159 bytes |
+| SHA-256 | `48073a889c776444fe5739f4c62a750153568ecd2b501984e096cfa8fc33152a` |
+| Android | `com.arrowescape` · version code 8 · arm64-v8a, armeabi-v7a and x86_64 |
+| Signing and ads | Same test certificate as 3.4.0, APK signature scheme v2 and Google sample rewarded ads |
+
+The APK contains all 4,000 boards, 463,091 arrows, the 3D bird and its shaders, the launcher artwork and [17 audio files](assets/audio/LICENSES.md).
+
+- The [build checks](https://github.com/vinovsh/arrow/actions/runs/51288132495/job/158432197743) passed TypeScript, lint and 233 tests in 25 suites at the build revision. The level audit covered 80,000 randomized solves and 6,412,871 tap checks.
+- The [Android 14 emulator](https://github.com/vinovsh/arrow/actions/runs/51288132495/job/158441294473) cleared five boards, checked both themes, restored a saved game and profile after restart, and registered 25 consecutive exits on a compact screen without accidental collisions.
+- The [gesture test](https://github.com/vinovsh/arrow/actions/runs/51292386409/job/158446660584) used the same APK and exercised single taps, double taps and holds. Tapping the level bird left four arrows, three hearts, three hints and the tutorial prompt unchanged. The emulator screenshots missed the middle of the spin. A separate render of the packaged mesh and shaders checked the turn and found no clipping across 1,220 sampled poses.
+
+The software emulator reported a 200 ms median frame time during the Level 2 rapid solve. Before publishing, check performance, audio, haptics and rewarded video playback on a physical phone. See the [build instructions](README.md#build-a-standalone-test-apk) for release signing and the [ad settings](README.md#rewarded-ads) for production configuration.
+
 ## Android 3.4.0 test build
 
 [Revision 1ae061b4](https://github.com/vinovsh/arrow/commit/1ae061b41c6d3b64526a28a840a481a59e8bb9c0) produced the [signed APK](https://github.com/vinovsh/arrow/actions/runs/51143039136/job/157943537262). `ArrowEscape-3.4.0-test.apk` is 63,183,352 bytes with SHA-256 `2d94df80187eb121bdb3c90d02d9e80189ab8e62948be23a5db68ed1d2093c33`. Version code 7 uses the same certificate as 3.3 and Google's sample rewarded ad unit. Both emulator runs verified this hash. Subsequent changes cover tests and documentation only.
 
-- Level 1 now teaches four arrows with two free guided moves. Its previous unfinished attempt starts over. Earlier wins, stars, profile and scores stay intact. The package contains the new tutorial, all 3,999 unchanged follow-up boards, both art sheets and all 13 audio tracks. The leaderboard no longer displays the connection label.
+- Level 1 now teaches four arrows with two free guided moves. Its previous unfinished attempt starts over. Earlier wins, stars, profile and scores stay intact. The package contains the new tutorial, all 3,999 unchanged follow-up boards, both art sheets and the 13 recordings introduced in 3.2. The leaderboard no longer displays the connection label.
 - Each attempt starts with three hints on levels 1–10 and one after that. Empty hints or hearts can repeatedly earn two hints or one heart respectively. The player chooses when to use earned hints. See [saves and rewards](tools/CAMPAIGN_4000.md) and [reaction rules](tools/REACTIONS.md).
 - [TypeScript, lint and 232 tests in 25 suites](https://github.com/vinovsh/arrow/actions/runs/51143039136/job/157943537495) passed alongside 80,000 randomized solves and 6,412,871 path checks. A separate session simulation cleared all 4,000 levels with 40 reloads. Testing 135 simulated ad requests covered retries, errors, double taps, early dismissal and resumed attempts.
 - The [Android 14 gameplay test](https://github.com/vinovsh/arrow/actions/runs/51143039136/job/157951221222) checked the tutorial, profile, standings, sequential unlocks, repeat prompts, settings, restart, saved state and 25 consecutive compact-screen exits. The [Google APIs emulator](https://github.com/vinovsh/arrow/actions/runs/51145415364/job/157951715372) earned one heart twice in the same Level 1 attempt, played through Level 10, verified the drop from three hints to one and earned two hints twice in Level 11.

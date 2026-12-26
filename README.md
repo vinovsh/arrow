@@ -1,6 +1,8 @@
-# Arrow Escape · Android 3.5
+# Arrow Escape · Android 3.5.0
 
 Arrow Escape is a React Native puzzle with 4,000 fixed boards and 463,091 arrows. Tap anywhere along an arrow to send it out head first. The tail follows the bends. Remove the arrows blocking its exit lane first.
+
+The [3.5.0 test build](PROGRESS.md#android-350-test-build) adds a 3D bird on Home and in every level, a new chirp and a matching launcher icon. Install it over the 3.4.0 test build to keep saved progress. It uses sample ads and the project's test signing key.
 
 ## Play
 
@@ -23,7 +25,7 @@ Use Node 24, JDK 17 and the SDK versions in `android/build.gradle`. Install lock
 | Command | What it checks |
 | --- | --- |
 | `npm run typecheck` | React Native, tests and tools |
-| `npm test -- --runInBand` | Puzzle rules, hit testing, progress, ads and regression tests |
+| `npm test -- --runInBand` | Puzzle rules, hit testing, progress, ads, bird gestures and Android/npm version consistency |
 | `npm run levels:validate` | Tutorial layout, levels 2–4,000 checksum, bounds, duplicates, opening choices, dependency depth, hint legality, 80,000 solves and 6,412,871 path taps |
 | `npm run lint -- --quiet` | Lint errors |
 | `npm run verify` | All of the above |
@@ -40,6 +42,8 @@ chmod +x gradlew
 ```
 
 The output is `android/app/build/outputs/apk/release/app-release.apk`. The test build uses the project's existing debug signing key. Use a private release signing configuration for store distribution.
+
+For a new release, update `versionName` and increment `versionCode` in `android/app/build.gradle`. Run `npm version <version> --no-git-tag-version` from the repository root with the same version name. Update the APK filename and manifest checks in `.github/workflows/build-apk.yml` and the sample ad test in `tools/androidSmoke.py`. Record the signed APK checksum and test results in [PROGRESS.md](PROGRESS.md).
 
 On GitHub, checks run on pushes to main. A commit message containing `[apk]` or a manual launch of **Arrow Escape Android** also builds the APK, verifies the signature, manifest, bundle and native libraries, and runs the Android smoke test. The downloadable artifact is **ArrowEscape-Android-test**. A separate **Android-UI-check** artifact contains emulator evidence.
 
@@ -74,6 +78,6 @@ Production requests go through the UMP consent flow. An empty rewarded ID return
 - [Reactions, achievements, audio and source inventory](tools/REACTIONS.md)
 - [Native surface, campaign format, save data and test procedure](tools/CAMPAIGN_4000.md)
 - [Build checkpoint and verification evidence](PROGRESS.md)
-- [DM Sans license](android/app/src/main/assets/fonts/DM-Sans-OFL.txt) and [artwork credits](assets/art/LICENSES.md)
+- [DM Sans license](android/app/src/main/assets/fonts/DM-Sans-OFL.txt), [artwork credits](assets/art/LICENSES.md) and [audio inventory](assets/audio/LICENSES.md)
 
 The previous 500-board campaign and its tests remain as historical fixtures. The Android entry point uses `src/atlas`. Commands prefixed with `legacy:` apply only to the earlier campaign.

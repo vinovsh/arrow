@@ -4,7 +4,29 @@
 commercial redistribution, and requires that licence to be recorded here. This file is
 the record; a build that ships a sound not listed below is not clearable for release.
 
-## Status
+## Android 3.5.0 audio
+
+The [signed 3.5.0 APK](../../PROGRESS.md#android-350-test-build) contains **17 audio files**. All 17 match the files in [Android raw resources](../../android/app/src/main/res/raw) byte for byte. The package includes the score, 12 game effects, a bird chirp and three earlier star chimes.
+
+| Files in `res/raw` | Source and use |
+| --- | --- |
+| `ambient_loop.m4a` | The 48-second background loop comes from [skyline.py](../../tools/audio/skyline.py). |
+| `ui_click.m4a`, `arrow_move.m4a`, `arrow_blocked.m4a` | The same script synthesizes the menu click, arrow exit and collision effects. |
+| `combo_three.m4a`, `combo_five.m4a`, `combo_eight.m4a`, `combo_ten.m4a`, `combo_fifteen.m4a` | The script generates five streak cues. |
+| `glint.m4a`, `halfway.m4a`, `level_complete.m4a`, `reward.m4a` | These cues mark milestones, level completion, new badges and personal bests. |
+| `chirp.m4a` | [chirp.cjs](../../tools/audio/chirp.cjs) synthesizes the interactive bird call added in 3.5.0. |
+| `star_1.m4a`, `star_2.m4a`, `star_3.m4a` | The project retains these three synthesized star chimes from the earlier campaign. The original production record appears below. |
+
+The current score, menu click and movement sounds use the project's synthesis scripts. The older recordings with the same filenames in the historical licence table have been replaced. See [the audio notes](../../tools/REACTIONS.md#animation-and-audio) for the tools that generate the current files.
+
+[AudioService.ts](../../src/audio/AudioService.ts) also lists `hint`, `score_tick`, `life_lost` and `game_over`. These names have no dedicated audio files in 3.5.0. The service skips a sound when it cannot load the associated file.
+
+## Earlier audio records
+
+<details>
+<summary>Original effect recipes, source notes and replacement history for earlier builds</summary>
+
+### Status at the time
 
 **Seven effects ship, and the music loop.** The rest are still absent, and `AudioService`
 degrades silently when a file is missing — every `play()` call for an unshipped
@@ -122,3 +144,5 @@ glassy glide, with a continuous-phase falling tone, quiet 1.5× and 2× partials
 smooth attack and tail, and matched audition-master gain. Reproduce it with
 `python3 tools/audio/arrow_whoosh.py`. Original project synthesis; no third-party
 samples. This replaces the earlier silky glide.
+
+</details>

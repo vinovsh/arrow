@@ -1,4 +1,4 @@
-# Arrow Escape 3.5 · reactions and presentation
+# Arrow Escape 3.5.0 · reactions and presentation
 
 The four-arrow tutorial replaces the first board. Levels 2–4,000 keep their original geometry. Collision rules, legal hint selection and point formulas are unchanged. The app uses the Android canvas, React Native Animated, SVG, Reanimated, react-native-sound and haptics already included in the project. No new runtime dependencies are required.
 
@@ -43,7 +43,9 @@ Fresh boards draw from tail to tip, then settle into the fitted view. The status
 
 The fixed-height feedback strip above the board carries messages and the combo count. It never intercepts taps. The native renderer reuses drawing paths and one bounded burst with at most 21 glints, reduced to 9 on devices identified by Android as low memory. The fitted play surface on Android 10 and above can reuse a hardware RenderNode for stationary paths. It bypasses this cache for zoom, previews, low-memory devices and surfaces over 2.8 megapixels. Reduced motion removes the opening, flights, bursts, confetti and spring movement while retaining messages and scores.
 
-Settings independently control game sounds, music, celebration sounds, haptic feedback, mascot reactions, animations and the Midnight board. Audio has a four-voice limit and a retrigger guard. The 48-second original score runs at 0.36 gain and drops to 0.18 during an audible victory. To regenerate the packaged recordings, run `python3 tools/audio/skyline.py` from the repository root with NumPy, SciPy and ffmpeg installed on the development machine. Run `node tools/audio/chirp.cjs` with ffmpeg available to rebuild the two-note bird call.
+Settings independently control game sounds, music, celebration sounds, haptic feedback, mascot reactions, animations and the Midnight board. Audio has a four-voice limit and a retrigger guard. The 48-second original score runs at 0.36 gain and drops to 0.18 during an audible victory.
+
+The [audio inventory](../assets/audio/LICENSES.md) lists all 17 packaged files. From the repository root, run `python3 tools/audio/skyline.py` with NumPy, SciPy and ffmpeg to generate the score and 12 effects. Run `node tools/audio/chirp.cjs` with ffmpeg to rebuild the bird call. The three earlier star chimes remain separate.
 
 ## Source inventory
 
@@ -52,7 +54,8 @@ Settings independently control game sounds, music, celebration sounds, haptic fe
 | `src/atlas/GameReactionManager.ts` | Event policy, milestones, streaks, run clock, result summary and achievement conditions |
 | `src/atlas/Bird.tsx`, `src/atlas/Home.tsx`, `src/atlas/Play.tsx` | Gesture recognition and layout on Home and the tool row |
 | `android/app/src/main/java/com/arrowescape/BirdSurface.kt`, `tools/bird/` | Texture lifecycle, geometry, lighting and animation |
-| `tools/audio/chirp.cjs` | Generate the tap chirp |
+| `tools/audio/chirp.cjs` | Generate `android/app/src/main/res/raw/chirp.m4a` |
+| `android/app/src/main/res/drawable-nodpi/arrow_mark.webp` | Bird-and-maze artwork for the adaptive and legacy launcher icons |
 | `src/atlas/ReactionView.tsx` | Illustrated fallback, feedback, intro and finale components |
 | `android/app/src/main/java/com/arrowescape/BoardEffects.kt` | Reusable native stars and glow |
 | `tools/audio/skyline.py` | Score and effect synthesis |

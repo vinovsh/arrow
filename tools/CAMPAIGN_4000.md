@@ -1,4 +1,4 @@
-# Arrow Escape 3.5 · campaign and Android renderer
+# Arrow Escape 3.5.0 · campaign and Android renderer
 
 ## Data contract
 
@@ -18,7 +18,7 @@ The `profile` storage entry holds a name and one of eight avatar identifiers. Sk
 
 ## Input and movement
 
-The launcher and round-icon manifest entries use `@mipmap/escape`. The Android 8+ adaptive drawable centers the white arrow maze and bird on white with a 22% inset on each side. Earlier versions use the same WebP as a bitmap. Android 12+ uses this icon for the system launch image. The in-game splash, profiles and all campaign data keep their previous assets and storage keys.
+The launcher and round-icon manifest entries use `@mipmap/escape`. The Android 8+ adaptive drawable centers the [bird and arrow maze](../android/app/src/main/res/drawable-nodpi/arrow_mark.webp) on white with a 22% inset on each side. Earlier versions use the same WebP as a bitmap. Android 12+ uses this icon for the system launch image. The in-game splash, profiles and all campaign data keep their previous assets and storage keys.
 
 See [reactions and presentation](REACTIONS.md) for opening animations, feedback, sound and result timing.
 
